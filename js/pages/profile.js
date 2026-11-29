@@ -1,0 +1,230 @@
+// A person's or band's page, plus the full comment wall.
+import { esc, escLines, ago, ageFrom, num, fmtDate, toast } from "../util.js";
+import { STICKERS, sticker } from "../art.js";
+import * as S from "../store.js";
+import * as T from "../tunes.js";
+import { applyTheme, cleanTheme } from "../themes.js";
+import { applyCustomCode, sceneHtml } from "../customcode.js";
+import { embedHtml } from "../musiclinks.js";
+import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc } from "../ui.js";
+import { render, go, pretendReply } from "../app.js";
+
+const viewed = new Set();
+
+const INTEREST_LABELS = [["general", "General"], ["music", "Music"], ["movies", "Movies"], ["tv", "TV"], ["books", "Books"], ["heroes", "Heroes"]];
+const DETAIL_LABELS = [["relationship", "Relationship"], ["herefor", "Here to meet"], ["hometown", "Hometown"], ["zodiac", "Sign"], ["smoke", "Smoke"], ["drink", "Drink"], ["kids", "Kids"], ["education", "School"], ["occupation", "Job"]];
+
+function themed(root, u) {
+  root.classList.add("themed");
+  document.body.classList.add("on-profile");
+  applyTheme(root, u.theme);
+}
+
+/** The page's moving background and any pasted layout code, locked to this page only. */
+function extras(root, u) {
+  const t = cleanTheme(u.theme);
+  const wrap = root.querySelector(".profile");
+  wrap.dataset.owner = u.id;
+  if (t.scene !== "none") wrap.insertAdjacentHTML("afterbegin", sceneHtml(t.scene));
+  if (t.code) applyCustomCode(t.code, `.profile[data-owner="${u.id}"]`);
+}
+
+function basicsLine(u) {
+  const bits = [];
+  if (u.pronouns) bits.push(esc(u.pronouns));
+  const a = ageFrom(u.birthday);
+  if (a && u.kind === "person") bits.push(`${a} years old`);
+  const place = [u.city, u.region].filter(Boolean).join(", ");
+  if (place) bits.push(esc(place));
+  return bits.join(" · ");
+}
+
+function addButton(m, u) {
+  if (!m) return `<a class="btn" href="#/signup">+ Add</a>`;
+  if (m.id === u.id) return `<a class="btn" href="#/edit">Edit my page</a>`;
+  if (S.areFriends(m.id, u.id)) return `<button class="btn btn-done" data-act="unfriend" title="Click to remove">✓ Friends</button>`;
+  if (S.pendingRequest(m.id, u.id)) return `<button class="btn btn-done" disabled>Add sent</button>`;
+  if (S.pendingRequest(u.id, m.id)) return `<button class="btn" data-act="accept">Accept add</button>`;
+  return `<button class="btn" data-act="add">+ Add</button>`;
+}
+
+function commentHtml(c, m, owner, compact = false) {
+  const f = S.user(c.from);
+  const canDelete = m && (m.id === owner.id || m.id === c.from);
+  return `<li class="comment ${c.approved === false ? "pending" : ""}" data-id="${c.id}">
+    <div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div>
+    <div class="c-body"><div class="c-meta">${ago(c.ts)}${c.approved === false ? ' · <b>waiting for OK</b>' : ""}</div>
+      ${c.sticker ? sticker(c.sticker) : ""}${c.text ? `<p>${escLines(c.text)}</p>` : ""}
+      <div class="c-acts">${!compact && m && f && m.id !== f.id ? `<a href="${link(f)}">Comment back</a>` : ""}
+      ${c.approved === false && m?.id === owner.id ? `<button class="link-btn" data-approve="${c.id}">Approve</button>` : ""}
+      ${canDelete ? `<button class="link-btn" data-del="${c.id}">Delete</button>` : ""}</div></div></li>`;
+}
+
+function commentForm(u) {
+  return `<form class="comment-form" id="cform">
+    <textarea name="t" maxlength="1000" rows="3" placeholder="Leave ${esc(u.name)} a comment…" aria-label="Comment"></textarea>
+    <div class="sticker-pick" role="group" aria-label="Add a sticker"><span class="tiny">Add a sticker:</span>
+      ${STICKERS.map((s) => `<label><input type="radio" name="st" value="${s.id}">${sticker(s.id)}</label>`).join("")}
+      <label><input type="radio" name="st" value="" checked><span class="tiny">none</span></label></div>
+    <button class="btn">Post comment</button></form>`;
+}
+
+function wireComments(root, m, u) {
+  root.querySelector("#cform")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const t = e.target.t.value.trim();
+    const st = e.target.st.value;
+    if (!t && !st) return toast("Write something or pick a sticker.");
+    const c = S.addComment(u.id, m.id, t, st);
+    toast(c.approved === false ? `Sent! ${u.name} has to OK it first.` : "Comment posted!");
+    render();
+  });
+  root.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
+    if (!confirm("Delete this comment?")) return;
+    S.deleteComment(b.dataset.del);
+    render();
+  }));
+  root.querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", () => {
+    const c = S.data().comments.find((x) => x.id === b.dataset.approve);
+    if (c) c.approved = true;
+    S.save();
+    render();
+  }));
+}
+
+export function profilePage(root, [handle]) {
+  const u = S.byHandle(handle);
+  if (!u) return (root.innerHTML = `<div class="page narrow">${box("Page not found", `<p>Nobody has the page address “${esc(handle)}” yet. <a href="#/browse">Browse people</a></p>`)}</div>`);
+  const m = S.me();
+  if (m && S.isBlocked(u.id, m.id)) return (root.innerHTML = `<div class="page narrow">${box("Not available", "<p>This page isn't available to you.</p>")}</div>`);
+  if (m?.id !== u.id && !viewed.has(u.id)) {
+    viewed.add(u.id);
+    u.views = (u.views || 0) + 1;
+    S.save();
+  }
+  themed(root, u);
+  const isMe = m?.id === u.id;
+  const friend = m && S.areFriends(m.id, u.id);
+  const locked = u.private && !isMe && !friend;
+  const friends = S.friendsOf(u.id);
+  const top = u.top.map(S.user).filter(Boolean).slice(0, u.topCount);
+  const comments = S.commentsOn(u.id, { includeHidden: isMe });
+  const shown = comments.slice(0, 10);
+  const posts = S.data().posts.filter((p) => p.by === u.id).sort((a, b) => b.ts - a.ts);
+  const pics = S.data().photos.filter((p) => p.by === u.id);
+  const groups = S.data().groups.filter((g) => g.members.includes(u.id));
+  const isFav = m?.favorites?.includes(u.id);
+  const band = u.kind === "band" ? u.band : null;
+  const h = encodeURIComponent(u.handle);
+
+  const banner = `<section class="banner">
+    <div class="banner-pic">${pic(u, "xl", false)}</div>
+    <div class="banner-text">
+      <h1 class="p-name">${esc(u.name)}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}</h1>
+      ${u.headline ? `<p class="p-headline">“${esc(u.headline)}”</p>` : ""}
+      <p class="p-basics">${basicsLine(u)}${band ? ` · ${esc(band.genre || "Music")} · <span class="tag tag-label">${esc(band.label)}</span>` : ""}</p>
+      <p class="p-mood">${esc(u.moodFace)} Mood: <b>${esc(u.mood || "—")}</b> ${onNowBadge(u)}</p>
+      ${u.status ? `<p class="p-status">💬 <b>${esc(u.status)}</b> <span class="tiny">${ago(u.statusTs)}</span></p>` : ""}
+      <div class="hmu" aria-label="Hit me up">
+        ${addButton(m, u)}
+        ${!isMe ? `<a class="btn btn-alt" href="${m ? `#/mail?to=${h}` : "#/signin"}">✉ Message</a>` : ""}
+        ${m && !isMe ? `<button class="btn btn-alt" data-act="fav">${isFav ? "★ Favorited" : "☆ Favorite"}</button>` : ""}
+        <button class="btn btn-alt" data-act="share">⤴ Share</button>
+        ${m && !isMe ? `<button class="btn btn-ghost" data-act="block">Block</button><button class="btn btn-ghost" data-act="report">Report</button>` : ""}
+      </div>
+    </div>
+  </section>`;
+
+  const tracks = band
+    ? `<section class="box band-player"><header class="box-head"><h2>Songs</h2><span class="tiny">Plays today: <b>${num(band.playsToday)}</b></span></header><div class="box-body">${band.songs.map((s, i) => s.embed ? embedHtml(s, s.name || `Track ${i + 1}`) : `<div class="song-row">${player(u, { seed: s.seed, name: s.name, by: u.name }, trackKey(u, i), `Track ${i + 1}`)}<span class="plays">${num(s.plays)} plays</span></div>`).join("")}</div></section>`
+    : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track") : "";
+
+  const side = `
+    ${box("The Basics", `<table class="kv"><tr><th>Joined</th><td>${fmtDate(u.joined)}</td></tr><tr><th>Last seen</th><td>${u.onNow || isMe ? "Right now" : ago(u.lastLogin)}</td></tr><tr><th>Page views</th><td>${num(u.views)}</td></tr><tr><th>Friends</th><td>${num(friends.length)}</td></tr></table>
+      <div class="see-links"><a href="#/u/${h}/pics">Pics (${pics.length})</a><a href="#/u/${h}/blog">Blog (${posts.length})</a><a href="#/u/${h}/friends">Friends</a></div>`)}
+    ${!locked && u.kind !== "band" ? box("Interests", `<table class="kv">${INTEREST_LABELS.filter(([k]) => u.interests[k]).map(([k, l]) => `<tr><th>${l}</th><td>${esc(u.interests[k])}</td></tr>`).join("") || `<tr><td>${empty("Nothing yet.")}</td></tr>`}</table>`) : ""}
+    ${!locked && u.kind !== "band" ? box("Details", `<table class="kv">${DETAIL_LABELS.filter(([k]) => (Array.isArray(u.details[k]) ? u.details[k].length : u.details[k])).map(([k, l]) => `<tr><th>${l}</th><td>${esc(Array.isArray(u.details[k]) ? u.details[k].join(", ") : u.details[k])}</td></tr>`).join("") || `<tr><td>${empty("Nothing yet.")}</td></tr>`}</table>`) : ""}
+    ${!locked && (u.schools.length || u.work.length) ? box("School & Work", `${u.schools.map((s) => `<p>🎓 <b>${esc(s.name)}</b> <span class="tiny">${esc(s.years || "")}</span></p>`).join("")}${u.work.map((w) => `<p>💼 <b>${esc(w.name)}</b> <span class="tiny">${esc(w.role || "")}</span></p>`).join("")}`) : ""}
+    ${groups.length ? box("Groups", `<ul class="plain">${groups.map((g) => `<li><a href="#/group/${g.id}">${esc(g.name)}</a></li>`).join("")}</ul>`) : ""}
+    ${box("Page link", `<div class="addr-box">thnx4add.com/<b>${esc(u.handle)}</b></div>`)}`;
+
+  const mainCol = locked
+    ? box("This page is private", `<p>${esc(u.name)} only shows their full page to friends. Send an add to see more!</p>`)
+    : `
+    ${box(band ? "About the band" : `About ${esc(u.name)}`, `<div class="blurb">${escLines(u.aboutMe) || empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>
+      ${band ? `<h3>Members</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3><div class="blurb">${escLines(u.wantToMeet) || empty("Anyone!")}</div>`}`)}
+    ${band ? box("Upcoming Shows", band.shows.length ? `<table class="shows">${band.shows.sort((a, b) => a.date - b.date).map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td><b>${esc(s.venue)}</b><br><span class="tiny">${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows booked yet.")) : ""}
+    ${box(`${esc(u.name)}'s Top ${u.topCount}`, top.length ? `<div class="grid-people top-grid">${top.map((f) => personCard(f)).join("")}</div>` : empty(isMe ? `<a href="#/top">Pick your Top ${u.topCount}</a>` : "No one picked yet."), "", `<span class="tiny">${esc(u.name)} has <a href="#/u/${h}/friends"><b>${num(friends.length)}</b> friends</a>${isMe ? ` · <a href="#/top">edit</a>` : ""}</span>`)}
+    ${posts[0] ? box("Latest blog post", `<a href="#/post/${posts[0].id}" class="blog-title">${esc(posts[0].title)}</a> <span class="tiny">${ago(posts[0].ts)}</span><p>${escLines(posts[0].body.slice(0, 220))}${posts[0].body.length > 220 ? "…" : ""}</p><a href="#/u/${h}/blog" class="tiny">See all posts</a>`) : ""}
+    ${pics.length ? box("Pics", `<div class="pic-strip">${pics.slice(0, 5).map((p) => `<a href="#/u/${h}/pics"><img src="${photoSrc(p)}" alt="${esc(p.caption)}" loading="lazy"></a>`).join("")}</div>`) : ""}
+    ${box("Comment Wall", `
+      <p class="tiny">Showing ${shown.length} of ${num(comments.length)} comments · <a href="#/u/${h}/comments">See all</a></p>
+      ${m && (friend || isMe) && !isMe ? commentForm(u) : !m ? `<p class="tiny"><a href="#/signin">Sign in</a> to leave a comment.</p>` : !isMe ? `<p class="tiny">Add ${esc(u.name)} as a friend to leave a comment.</p>` : ""}
+      <ul class="comments">${shown.map((c) => commentHtml(c, m, u)).join("") || `<li>${empty("No comments yet. Be the first!")}</li>`}</ul>`, "wall")}`;
+
+  root.innerHTML = `<div class="profile">${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
+
+  extras(root, u);
+  wirePlayers(root, (owner) => {
+    if (owner?.band) {
+      owner.band.playsToday++;
+      S.save();
+    }
+  });
+  if (m?.autoplay && u.id !== m.id && u.track && !u.track.embed && !T.isPlaying(trackKey(u))) {
+    // browsers only allow sound after you've clicked somewhere, so this may stay quiet
+    try { u.track.file ? T.playFile(trackKey(u), u.track.file) : T.play(trackKey(u), T.makeTrack(u.track.seed)); } catch { /* ignore */ }
+  }
+  wireComments(root, m, u);
+
+  const act = (name, fn) => root.querySelector(`[data-act=${name}]`)?.addEventListener("click", fn);
+  act("add", () => {
+    const r = S.sendRequest(m.id, u.id);
+    toast(r === "accepted" ? `You and ${u.name} are friends!` : "Add request sent!");
+    if (r && r !== "accepted") pretendReply(m.id, u.id);
+    render();
+  });
+  act("accept", () => {
+    const r = S.pendingRequest(u.id, m.id);
+    if (r) S.acceptRequest(r.id);
+    toast("Thnx 4 the add! You're friends now.");
+    render();
+  });
+  act("unfriend", () => {
+    if (!confirm(`Remove ${u.name} from your friends?`)) return;
+    S.unfriend(m.id, u.id);
+    render();
+  });
+  act("fav", () => {
+    m.favorites = isFav ? m.favorites.filter((x) => x !== u.id) : [...m.favorites, u.id];
+    S.save();
+    render();
+  });
+  act("share", () => {
+    const url = `https://thnx4add.com/${u.handle}`;
+    navigator.clipboard?.writeText(url).then(() => toast("Page link copied!"), () => toast(url));
+  });
+  act("block", () => {
+    if (!confirm(`Block ${u.name}? They won't be able to see your page or message you.`)) return;
+    m.blocked = [...new Set([...m.blocked, u.id])];
+    S.unfriend(m.id, u.id);
+    toast(`${u.name} is blocked. You can undo this in Settings.`);
+    go("/home");
+  });
+  act("report", () => toast("Thanks. In the real site, this sends the page to our safety team."));
+}
+
+export function commentsPage(root, [handle]) {
+  const u = S.byHandle(handle);
+  if (!u) return (root.innerHTML = `<div class="page narrow">${box("Page not found", "")}</div>`);
+  const m = S.me();
+  themed(root, u);
+  const isMe = m?.id === u.id;
+  const comments = S.commentsOn(u.id, { includeHidden: isMe });
+  root.innerHTML = `<div class="profile narrow-profile">
+    <p class="crumbs"><a href="${link(u)}">← Back to ${esc(u.name)}'s page</a></p>
+    ${box(`All comments for ${esc(u.name)} (${num(comments.length)})`, `<ul class="comments">${comments.map((c) => commentHtml(c, m, u)).join("") || `<li>${empty("No comments yet.")}</li>`}</ul>`, "wall")}
+  </div>`;
+  extras(root, u);
+  wireComments(root, m, u);
+}
