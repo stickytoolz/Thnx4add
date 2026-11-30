@@ -77,6 +77,23 @@ const DJ_MIXES = ["Friday Night Mix Vol. 3", "Mall Food Court Mashup", "Sneaker 
 /** Ids of music pages, so older saved demos can pick up ones added later. */
 export const MUSIC_IDS = ["u_pat", "u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet", "u_benny", "u_dot", "u_ava", "u_vhs"];
 
+/** Addie, the mascot page (made once, by the first page on the site). */
+export function mascotUser(ownerId) {
+  const now = Date.now();
+  const u = blankUser({
+    id: MASCOT_ID, handle: "addie", name: "Addie", kind: "mascot", pronouns: "it/its", city: "The Internet", region: "", country: "",
+    headline: "Welcome!! I'm everyone's first add.", mood: "welcoming", moodFace: "🤗",
+    status: "say hi to someone new today!", statusTs: now, joined: now, lastLogin: now,
+    aboutMe: "Hi! I'm Addie, the official greeter of thnx4add. I'm a little speech bubble who lives on the internet.\n\nI'm everyone's add so your page never feels empty. You can take me out of your Top 7 any time (I won't cry... much).",
+    wantToMeet: "You! And everyone you know.",
+    interests: { general: "meeting people, sparkles, saying thnx", music: "every Page Track on the site", movies: "anything with a happy ending", tv: "", books: "the dictionary (I love words)", heroes: "people who are nice online" },
+    details: { relationship: "Friends with everyone", herefor: ["Friends", "Networking"], hometown: "A server somewhere", zodiac: "Gemini", occupation: "Professional greeter" },
+    theme: { ...PRESETS.bubblegum, preset: "bubblegum", effect: "sparkle" },
+  });
+  u.top = [ownerId];
+  return u;
+}
+
 export function buildSeed() {
   const now = Date.now();
   const users = {};

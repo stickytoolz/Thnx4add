@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src https://open.spotify.com https://embed.music.apple.com https://www.youtube-nocookie.com https://w.soundcloud.com https://bandcamp.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://zrzhvwzvgzyquywbuten.supabase.co wss://zrzhvwzvgzyquywbuten.supabase.co; frame-src https://open.spotify.com https://embed.music.apple.com https://www.youtube-nocookie.com https://w.soundcloud.com https://bandcamp.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>thnx4add · Bringing back OG social media</title>
 <meta name="description" content="Make a page that's all you: glittery layouts, a Page Track, your Top 7 and a comment wall full of friends.">
@@ -36,11 +36,11 @@
 <header id="topbar"></header>
 <main id="main"><p class="loading">Loading…</p></main>
 <footer class="foot">
-  <a href="#/about">About</a> · <a href="#/browse">Browse</a> · <a href="#/music">Music</a> · <a href="#/forums">Forums</a> · <a href="#/invite">Invite</a> · <a href="#/settings">Settings</a> · <button id="classic-toggle" class="link-btn">Classic mode</button>
-  <p class="tiny">Early preview: pages you make are saved on this device for now, and the people here are made-up examples. Sharing with real friends is coming soon. <button id="demo-reset" class="link-btn">Start over</button></p>
+  <a href="#/about">About</a> · <a href="#/browse">Browse</a> · <a href="#/music">Music</a> · <a href="#/forums">Forums</a> · <a href="#/invite">Invite</a> · <a href="#/settings">Settings</a> · <a href="#/terms">Rules</a> · <a href="#/privacy">Privacy</a> · <button id="classic-toggle" class="link-btn">Classic mode</button>
   <p class="tiny">thnx4add · an original site, not affiliated with any other social network.</p>
 </footer>
-<noscript><p class="loading">This demo needs JavaScript turned on.</p></noscript>
+<noscript><p class="loading">thnx4add needs JavaScript turned on.</p></noscript>
+<script src="js/vendor/supabase-2.119.0.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

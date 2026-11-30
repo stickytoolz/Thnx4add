@@ -18,7 +18,7 @@ import { friendsPage, requestsPage, mailPage, blastsPage, blogPage, postPage } f
 import { musicPage } from "./pages/music.js";
 import { videosPage, invitePage, forumsPage, topicPage, classifiedsPage, schoolsPage, comedyPage, filmPage } from "./pages/community.js";
 import { gamesPage, stopGames } from "./pages/games.js";
-import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
+import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage, termsPage, privacyPage } from "./pages/extras.js";
 
 const main = () => document.getElementById("main");
 
@@ -57,6 +57,8 @@ const routes = [
   [/^\/events$/, () => eventsPage],
   [/^\/event\/([^/]+)$/, () => eventPage],
   [/^\/about$/, () => aboutPage],
+  [/^\/terms$/, () => termsPage],
+  [/^\/privacy$/, () => privacyPage],
 ];
 
 export function go(path) {
@@ -70,7 +72,9 @@ function parseHash() {
   return { path: decodeURIComponent(path), query: new URLSearchParams(qs || "") };
 }
 
-export function render() {
+export function render(opts = {}) {
+  if (!S.isReady()) return;
+  const keepY = opts.keepScroll ? window.scrollY : null;
   const { path, query } = parseHash();
   drawTopBar();
   drawChat();
@@ -90,7 +94,7 @@ export function render() {
         console.error(e);
         root.innerHTML = `<div class="page narrow">${box("Oops", `<p>That page hit a snag. <a href="#/">Go home</a></p>`)}</div>`;
       }
-      window.scrollTo(0, 0);
+      window.scrollTo(0, keepY ?? 0);
       stopIfGone();
       return;
     }
@@ -148,9 +152,9 @@ function drawTopBar() {
     e.preventDefault();
     go("/browse?q=" + encodeURIComponent(e.target.q.value.trim()));
   });
-  bar.querySelector("[data-act=signout]")?.addEventListener("click", () => {
+  bar.querySelector("[data-act=signout]")?.addEventListener("click", async () => {
     T.stop();
-    S.signOut();
+    await S.signOut();
     toast("Signed out. See ya!");
     go("/");
   });
@@ -159,7 +163,8 @@ function drawTopBar() {
 // ---------- landing ----------
 function landingPage(root) {
   const fresh = S.users().filter((u) => u.kind === "person").sort((a, b) => b.joined - a.joined).slice(0, 8);
-  const bands = S.users().filter(isMusic).slice(0, 4);
+  const acts = S.users().filter((u) => u.kind === "band").sort((a, b) => b.joined - a.joined).slice(0, 4);
+  const pat = S.founder();
   root.innerHTML = `<div class="page">
     <section class="hero">
       <div class="hero-text">
@@ -167,23 +172,18 @@ function landingPage(root) {
         <p class="hero-sub">Your page. Your people. Your song.</p>
         <p class="lead">Make a page that's 100% you: glittery layouts, a Page Track, your Top 7, and a wall full of comments from friends.</p>
         <p><a class="btn btn-big" href="#/signup">Make my page, it's free</a> <a class="btn btn-big btn-alt" href="#/browse">Look around</a></p>
-        <p class="tiny">Early preview: the people here are made-up examples, and your page is saved on this device for now.</p>
+        <p class="tiny">Already have a page? <a href="#/signin">Sign in</a></p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="sticker-stack"><span class="sticker st-glitter">thnx 4 the add!</span><span class="sticker st-pop">HIII!!</span><span class="sticker st-neon">Top 7 💖</span></div>
       </div>
     </section>
     <div class="cols-3">
-      ${box("Fresh Faces", `<div class="grid-people">${fresh.map((u) => personCard(u)).join("")}</div>`)}
-      ${box("Hear Something New", `<div class="grid-people">${bands.map((u) => personCard(u, `<div class="tiny">${esc(u.band.genre)}</div>`)).join("")}</div>`)}
-      ${box("Look around as someone", `<p class="tiny">Just want to poke around? Hop into a pretend account:</p><div class="demo-logins">${["u_pat", "u_jade", "u_marcus", "u_sky", "u_static"].filter((id) => S.user(id)).map((id) => { const u = S.user(id); return `<button class="demo-login" data-as="${id}">${pic(u, "xs", false)} ${esc(u.name)}</button>`; }).join("")}</div>`)}
+      ${box("Fresh Faces", fresh.length ? `<div class="grid-people">${fresh.map((u) => personCard(u)).join("")}</div>` : `<p class="tiny">Be one of the first faces here! <a href="#/signup">Make your page</a>.</p>`)}
+      ${box("Hear Something New", acts.length ? `<div class="grid-people">${acts.map((u) => personCard(u, `<div class="tiny">${esc(u.band.genre || "")}</div>`)).join("")}</div>` : `<p class="tiny">Got a band, a DJ name, jokes or films? <a href="#/signup?kind=band">Make a music, comedy or film page</a>.</p>`)}
+      ${box("Say hi", pat ? `<div class="feat">${pic(pat, "md")}<div>${nameLink(pat)}<p class="tiny">Pat made thnx4add. Everyone gets Pat as a friend when they join, so your page never starts empty.</p></div></div>` : `<p class="tiny">Everyone who joins gets the founder as their first friend.</p>`)}
     </div>
   </div>`;
-  root.querySelectorAll("[data-as]").forEach((b) => b.addEventListener("click", () => {
-    S.signInAs(b.dataset.as);
-    toast(`You're now looking around as ${S.me().name}.`);
-    go("/home");
-  }));
 }
 
 // ---------- sign up / sign in ----------
@@ -199,13 +199,13 @@ function signUpPage(root, _p, query) {
       <label>Display name<input name="name" maxlength="40" required autocomplete="nickname"></label>
       <label>Page address <span class="hint">letters, numbers, dots and underscores</span>
         <div class="addr"><span>thnx4add.com/</span><input name="handle" maxlength="24" required autocapitalize="off" spellcheck="false"></div></label>
-      <label>Email <span class="hint">(saved on this device only for now, nothing is sent)</span><input name="email" type="email" autocomplete="email"></label>
+      <label>Email <span class="hint">(for signing in; never shown on your page)</span><input name="email" type="email" required autocomplete="email" spellcheck="false"></label>
       <label>Password<input name="pw" type="password" minlength="6" required autocomplete="new-password"></label>
       <div class="row2">
-        <label>Birthday<input name="birthday" type="date"></label>
+        <label>Birthday<input name="birthday" type="date" required></label>
         <label>City<input name="city" maxlength="40"></label>
       </div>
-      <label class="check"><input type="checkbox" name="ok" required> I'm 13 or older and I'll be nice.</label>
+      <label class="check"><input type="checkbox" name="ok" required> I'm 13 or older, I'll be nice, and I agree to the <a href="#/terms" target="_blank">rules</a> and <a href="#/privacy" target="_blank">privacy notes</a>.</label>
       <p class="form-err" role="alert"></p>
       <button class="btn btn-big">Make my page</button>
       <p class="tiny">Already have one? <a href="#/signin">Sign in</a></p>
@@ -227,34 +227,29 @@ function signUpPage(root, _p, query) {
     if (!name) return (err.textContent = "Pick a display name.");
     if (!/^[a-z0-9._]{3,24}$/.test(handle)) return (err.textContent = "Page address needs 3–24 letters, numbers, dots or underscores.");
     if (S.handleTaken(handle)) return (err.textContent = "That page address is taken. Try another!");
-    if (f.pw.value.length < 6) return (err.textContent = "Password needs at least 6 characters.");
-    if (f.birthday.value) {
-      const age = (Date.now() - new Date(f.birthday.value)) / (365.25 * 864e5);
-      if (age < 13) return (err.textContent = "You need to be 13 or older to make a page.");
-    }
+    const email = f.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return (err.textContent = "Add your email address.");
+    if (f.pw.value.length < 8) return (err.textContent = "Password needs at least 8 characters.");
+    if (!f.birthday.value) return (err.textContent = "Add your birthday (you need to be 13 or older).");
+    const age = (Date.now() - new Date(f.birthday.value)) / (365.25 * 864e5);
+    if (!(age >= 13)) return (err.textContent = "You need to be 13 or older to make a page.");
     if (!f.ok.checked) return (err.textContent = "Please tick the box to agree.");
     const kind = f.kind.value;
-    const u = blankUser({
-      id: uid("u_"), handle, name, kind, email: f.email.value.trim(), pw: await S.hashPw(f.pw.value),
-      birthday: f.birthday.value, city: f.city.value.trim(), joined: Date.now(), lastLogin: Date.now(),
+    const btn = f.querySelector("button.btn-big");
+    btn.disabled = true;
+    btn.textContent = "Making your page…";
+    const profile = {
+      handle, name, kind, birthday: f.birthday.value, city: f.city.value.trim(),
       headline: kind === "band" ? ({ dj: "first mix up soon", artist: "new music coming!!", comedian: "first open mic this week, wish me luck", filmmaker: "new short film coming soon" }[f.act.value] || "new band, who dis") : "new here!! add me", mood: "excited", moodFace: "🤩",
       theme: { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
       band: kind === "band" ? { act: ["band", "artist", "dj", "comedian", "filmmaker"].includes(f.act.value) ? f.act.value : "band", genre: "", label: "Unsigned", members: "", songs: ["comedian", "filmmaker"].includes(f.act.value) ? [] : [{ name: f.act.value === "dj" ? "Demo Mix" : "Demo Song", seed: handle + "0", plays: 0 }], jokes: [], playsToday: 0, shows: [] } : null,
-    });
-    const d = S.data();
-    d.users[u.id] = u;
-    // Pat (the founder) is everyone's first friend and starts at #1 in your Top 7
-    if (S.user(FOUNDER_ID)) {
-      S.makeFriends(u.id, FOUNDER_ID);
-      d.comments.push({ id: uid("cm"), on: u.id, from: FOUNDER_ID, ts: Date.now() + 1, text: "Hey!! Thnx 4 joining thnx4add. Message me if you need anything!", graphic: "g_thnx", approved: true });
+    };
+    const r = await S.signUp({ email, password: f.pw.value, profile });
+    if (r.error) {
+      btn.disabled = false;
+      btn.textContent = "Make my page";
+      return (err.textContent = r.error);
     }
-    S.makeFriends(u.id, MASCOT_ID);
-    d.comments.push({ id: uid("cm"), on: u.id, from: MASCOT_ID, ts: Date.now(), text: "Welcome!! Thnx 4 the add! Go make your Layout super cute.", sticker: "thnx", approved: true });
-    const welcome = d.mail.find((x) => x.id === "ml_seed");
-    d.mail.push({ ...welcome, id: uid("ml"), to: u.id, ts: Date.now() });
-    // a couple of pretend people want to add you
-    ["u_jade", "u_priya"].forEach((from, i) => d.requests.push({ id: uid("rq"), from, to: u.id, ts: Date.now() - i * 60000, note: i ? "love ur name!" : "hiii add me back!!" }));
-    S.signInAs(u.id);
     toast("Your page is up! 🎉");
     go("/u/" + handle);
   });
@@ -263,21 +258,25 @@ function signUpPage(root, _p, query) {
 function signInPage(root) {
   root.innerHTML = `<div class="page narrow">${box("Sign in", `
     <form class="form" id="si">
-      <label>Page address or email<input name="who" required autocapitalize="off" spellcheck="false" autocomplete="username"></label>
+      <label>Email<input name="email" type="email" required autocapitalize="off" spellcheck="false" autocomplete="username"></label>
       <label>Password<input name="pw" type="password" required autocomplete="current-password"></label>
       <p class="form-err" role="alert"></p>
       <button class="btn btn-big">Sign in</button>
-      <p class="tiny">New here? <a href="#/signup">Make a page</a>. Or look around as a pretend person from the <a href="#/">welcome page</a>.</p>
+      <p class="tiny">New here? <a href="#/signup">Make a page</a>. Forgot your password? <a href="#/mail?to=pat">Message Pat</a> or email the site and we'll help.</p>
     </form>`)}</div>`;
   const f = $("#si", root);
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const who = f.who.value.trim().toLowerCase();
-    const u = S.users().find((x) => x.handle === who || (x.email && x.email.toLowerCase() === who));
-    const h = await S.hashPw(f.pw.value);
-    if (!u || !u.pw || u.pw !== h) return ($(".form-err", f).textContent = "That didn't match. Check your page address and password.");
-    S.signInAs(u.id);
-    toast(`Welcome back, ${u.name}!`);
+    const btn = f.querySelector("button");
+    btn.disabled = true;
+    const r = await S.signIn(f.email.value.trim(), f.pw.value);
+    btn.disabled = false;
+    if (r.error) {
+      $(".form-err", f).textContent = r.error;
+      if (r.noPage) go("/signup");
+      return;
+    }
+    toast(`Welcome back, ${r.user.name}!`);
     go("/home");
   });
 }
@@ -286,7 +285,7 @@ function signInPage(root) {
 const REPLIES = ["thnx 4 the add!!", "omg hiii thnx for the add!", "yay new friend!! thnx 4 the add", "ty for the add!! love ur page"];
 export function pretendReply(fromId, toId) {
   const u = S.user(toId);
-  if (!u || u.pw) return; // only made-up people answer automatically
+  if (S.LIVE || !u || u.pw) return; // only made-up people answer automatically (never on the live site)
   setTimeout(() => {
     const r = S.pendingRequest(fromId, toId);
     if (!r) return;
@@ -313,14 +312,29 @@ if (classicBtn) {
   classicBtn.addEventListener("click", () => { setClassic(!classicOn()); label(); });
 }
 
-// Demo banner
-document.getElementById("demo-reset")?.addEventListener("click", () => {
-  if (!confirm("Start over? Everything you made on this device will be wiped.")) return;
-  T.stop();
-  S.resetDemo();
-  toast("Fresh start!");
-  go("/");
-});
+// Live updates from other people: redraw, unless you're in the middle of typing or playing
+let pendingRedraw = false;
+function softRender() {
+  const el = document.activeElement;
+  const busy = el && (el.matches("input, textarea, select") || el.isContentEditable) && main().contains(el);
+  if (busy || location.hash.startsWith("#/games/") || location.hash.startsWith("#/edit") || location.hash.startsWith("#/layout")) {
+    pendingRedraw = true;
+    drawTopBar();
+    drawChat();
+    return;
+  }
+  pendingRedraw = false;
+  render({ keepScroll: true });
+}
+S.onRemote(softRender);
+S.onPresence(() => drawChat());
+S.onError((msg) => toast(msg));
+document.addEventListener("focusout", () => { if (pendingRedraw) setTimeout(() => { if (!document.activeElement?.matches?.("input, textarea, select")) softRender(); }, 300); });
+
 startEra();
-render();
 startAltCaps(document.getElementById("main"));
+S.init().then(() => render()).catch((e) => {
+  console.error(e);
+  main().innerHTML = `<div class="page narrow">${box("Can't reach thnx4add right now", `<p>Check your internet connection and try again.</p><p><button class="btn" id="retry">Try again</button></p>`)}</div>`;
+  document.getElementById("retry")?.addEventListener("click", () => location.reload());
+});

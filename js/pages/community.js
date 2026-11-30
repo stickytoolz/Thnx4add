@@ -34,7 +34,6 @@ export function videosPage(root, _p, query) {
     const f = e.target;
     const r = parseVideoLink(f.link.value);
     if (r.error) return toast(r.error);
-    S.data().videos = S.data().videos || [];
     S.add("videos", { id: uid("vd"), by: m.id, kind: "yt", embed: r.embed, title: f.title.value.trim().slice(0, 80), ts: Date.now(), views: 0 });
     toast("Video added!");
     go(`/videos?by=${encodeURIComponent(m.handle)}&sort=new`);
@@ -50,41 +49,43 @@ export function videosPage(root, _p, query) {
 // ---------- invite friends ----------
 export function invitePage(root) {
   const m = S.me();
-  const d = S.data();
-  const sent = m ? (d.invites || []).filter((x) => x.by === m.id).sort((a, b) => b.ts - a.ts) : [];
+  const url = m ? `https://thnx4add.com/${m.handle}` : "https://thnx4add.com";
+  const msg = m ? `I made a page on thnx4add!! come add me: ${url}` : `come make a page on thnx4add!! ${url}`;
   root.innerHTML = `<div class="page narrow">
     <h1 class="page-title">Invite your friends</h1>
-    <p class="lead">thnx4add is better with your people on it. Send them an invite!</p>
-    ${m ? box("Send invites", `<form class="form" id="inv">
-      <label>Their email addresses <span class="hint">(up to 10, separated by commas)</span><textarea name="emails" rows="3" spellcheck="false" placeholder="friend@example.com, bestie@example.com"></textarea></label>
-      <label>Add a note<textarea name="note" rows="3" maxlength="300">hey!! I made a page on thnx4add, come add me!! thnx4add.com/${esc(m.handle)}</textarea></label>
-      <p class="tiny"><b>Coming soon:</b> invite emails aren't sent yet, and the addresses stay on this device.</p>
-      <button class="btn">Send invites</button></form>`) : box("Send invites", `<p><a href="#/signin">Sign in</a> or <a href="#/signup">make a page</a> to invite friends.</p>`)}
-    ${m ? box("Share your link instead", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><p class="tiny">Text it, post it, put it in your away message.</p><button class="btn btn-small btn-alt" data-act="copy">Copy my link</button>`) : ""}
-    ${sent.length ? box(`Invites you sent (${sent.length})`, `<ul class="plain">${sent.map((x) => `<li>✉ ${esc(x.email)} <span class="tiny">${ago(x.ts)} · waiting</span></li>`).join("")}</ul>`) : ""}
+    <p class="lead">thnx4add is better with your people on it. Send them your link!</p>
+    ${box("Your link", `<div class="addr-box">${esc(url.replace("https://", ""))}</div>
+      <div class="btn-row">
+        ${navigator.share ? `<button class="btn" data-act="share">📤 Share</button>` : ""}
+        <a class="btn btn-alt" href="sms:?&body=${encodeURIComponent(msg)}">💬 Text it</a>
+        <button class="btn btn-alt" data-act="copy">📋 Copy</button>
+      </div>
+      <p class="tiny">Put it in your bio, your group chat, your away message…</p>`)}
+    ${!m ? `<p><a class="btn" href="#/signup">Make your page first</a></p>` : ""}
   </div>`;
-  root.querySelector("#inv")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const emails = [...new Set(e.target.emails.value.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
-    const good = emails.filter((x) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x)).slice(0, 10);
-    if (!good.length) return toast("Add at least one email address.");
-    d.invites = d.invites || [];
-    good.forEach((email) => d.invites.push({ id: uid("iv"), by: m.id, email, ts: Date.now() }));
-    S.save();
-    toast(`${good.length} invite${good.length > 1 ? "s" : ""} saved! (emails go out once sharing is ready)`);
-    render();
-  });
+  root.querySelector("[data-act=share]")?.addEventListener("click", () => navigator.share({ title: "thnx4add", text: msg, url }).catch(() => {}));
   root.querySelector("[data-act=copy]")?.addEventListener("click", () => {
-    navigator.clipboard?.writeText(`https://thnx4add.com/${m.handle}`).then(() => toast("Link copied!"), () => toast("Couldn't copy, but your link is shown above."));
+    navigator.clipboard?.writeText(url).then(() => toast("Link copied!"), () => toast(url));
   });
 }
 
 // ---------- forums ----------
 const PRETEND_REPLIES = ["lol so true", "+1 to this", "wait I was literally just thinking about this", "ok but hear me out… yes", "bump!!", "this thread is the best thing on here", "agreed 100%", "hmm I kinda disagree but I respect it"];
 
+const FORUM_CATS = [
+  { id: "fc_music", name: "Music", about: "Bands, songs, shows, gear." },
+  { id: "fc_layouts", name: "Layouts & Codes", about: "Help with your page, share layout codes." },
+  { id: "fc_tv", name: "TV & Movies", about: "What are you watching?" },
+  { id: "fc_games", name: "Games", about: "Console, PC, phone, board games." },
+  { id: "fc_advice", name: "Advice", about: "Life stuff. Be kind." },
+  { id: "fc_random", name: "Random", about: "Anything goes (within the rules)." },
+  { id: "fc_help", name: "thnx4add Help & Ideas", about: "Questions, bugs and ideas for the site." },
+];
+const forums = () => ({ cats: FORUM_CATS, topics: S.data().forums.topics });
+
 export function forumsPage(root, [catId]) {
   const m = S.me();
-  const f = S.data().forums || { cats: [], topics: [] };
+  const f = forums();
   const cat = catId ? f.cats.find((c) => c.id === catId) : null;
   if (catId && !cat) return (root.innerHTML = `<div class="page narrow">${box("Forum not found", `<p><a href="#/forums">All forums</a></p>`)}</div>`);
   const last = (t) => t.posts[t.posts.length - 1];
@@ -112,15 +113,13 @@ export function forumsPage(root, [catId]) {
     e.preventDefault();
     const t = { id: uid("ft"), cat: cat.id, by: m.id, title: e.target.title.value.trim().slice(0, 100), ts: Date.now(), posts: [{ from: m.id, ts: Date.now(), text: e.target.text.value.trim().slice(0, 3000) }] };
     if (!t.title || !t.posts[0].text) return toast("Add a title and a message.");
-    f.topics.push(t);
-    S.save();
-    pretendForumReply(t);
+    S.add("topics", t);
     go("/topic/" + t.id);
   });
 }
 
 function pretendForumReply(t) {
-  if (Math.random() < 0.3) return;
+  if (S.LIVE || Math.random() < 0.3) return;
   setTimeout(() => {
     const fakes = S.users().filter((u) => u.kind === "person" && !u.pw && u.id !== t.by);
     const who = fakes[Math.floor(Math.random() * fakes.length)];
@@ -133,7 +132,7 @@ function pretendForumReply(t) {
 
 export function topicPage(root, [id]) {
   const m = S.me();
-  const f = S.data().forums || { cats: [], topics: [] };
+  const f = forums();
   const t = f.topics.find((x) => x.id === id);
   if (!t) return (root.innerHTML = `<div class="page narrow">${box("Topic not found", `<p><a href="#/forums">All forums</a></p>`)}</div>`);
   const cat = f.cats.find((c) => c.id === t.cat);
@@ -143,13 +142,11 @@ export function topicPage(root, [id]) {
     <ul class="forum-posts">${t.posts.map((p, i) => { const u = S.user(p.from); return `<li class="box"><div class="fp-who">${pic(u, "sm")}<div class="tiny">${nameLink(u)}</div></div><div class="fp-body"><div class="tiny">${i === 0 ? "Started" : "Replied"} ${ago(p.ts)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("")}</ul>
     ${m ? box("Reply", `<form class="form" id="rf"><textarea name="text" rows="4" maxlength="3000" required aria-label="Your reply"></textarea><button class="btn">Post reply</button></form>`) : `<p><a href="#/signin">Sign in</a> to reply.</p>`}
   </div>`;
-  root.querySelector("#rf")?.addEventListener("submit", (e) => {
+  root.querySelector("#rf")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = e.target.text.value.trim();
     if (!text) return;
-    t.posts.push({ from: m.id, ts: Date.now(), text: text.slice(0, 3000) });
-    S.save();
-    pretendForumReply(t);
+    await S.act("reply", t.id, { text: text.slice(0, 3000) });
     render();
   });
 }
@@ -182,7 +179,6 @@ export function classifiedsPage(root, _p, query) {
     e.preventDefault();
     const f = e.target;
     if (!f.title.value.trim() || !f.body.value.trim()) return toast("Add a title and details.");
-    S.data().classifieds = S.data().classifieds || [];
     S.add("classifieds", { id: uid("cl"), cat: f.cat.value, by: m.id, title: f.title.value.trim().slice(0, 80), body: f.body.value.trim().slice(0, 1000), where: f.where.value.trim().slice(0, 50), ts: Date.now() });
     toast("Ad posted!");
     go("/classifieds?c=" + f.cat.value);

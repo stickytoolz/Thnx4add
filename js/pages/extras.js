@@ -77,17 +77,15 @@ export function groupPage(root, [id]) {
         <ul class="comments">${g.posts.slice().sort((a, b) => b.ts - a.ts).map((p) => { const f = S.user(p.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(p.ts)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("") || `<li>${empty("No posts yet.")}</li>`}</ul>`)}
       ${box(`Members (${g.members.length})`, `<div class="grid-people small">${g.members.map(S.user).filter(Boolean).map((u) => personCard(u)).join("")}</div>`)}
     </div></div>`;
-  root.querySelector("[data-act=join]")?.addEventListener("click", () => {
-    g.members = member ? g.members.filter((x) => x !== m.id) : [...g.members, m.id];
-    S.save();
+  root.querySelector("[data-act=join]")?.addEventListener("click", async () => {
+    await S.act("join", g.id);
     render();
   });
-  root.querySelector("#gp")?.addEventListener("submit", (e) => {
+  root.querySelector("#gp")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = e.target.t.value.trim();
     if (!t) return;
-    g.posts.push({ id: uid("gp"), from: m.id, ts: Date.now(), text: t.slice(0, 1000) });
-    S.save();
+    await S.act("reply", g.id, { text: t.slice(0, 1000) });
     render();
   });
 }
@@ -130,19 +128,15 @@ export function eventPage(root, [id]) {
       ${box(`Going (${ev.going.length})`, `<div class="grid-people small">${ev.going.map(S.user).filter(Boolean).map((u) => personCard(u)).join("") || empty("Nobody yet.")}</div>${ev.maybe.length ? `<h3>Maybe (${ev.maybe.length})</h3><div class="grid-people small">${ev.maybe.map(S.user).filter(Boolean).map((u) => personCard(u)).join("")}</div>` : ""}`)}
       ${mine || rsvp === "going" ? box("Invite friends", invitable.length ? `<form id="inv" class="form"><div class="invite-list">${invitable.map((f) => `<label class="check">${pic(f, "xs", false)}<input type="checkbox" name="f" value="${f.id}"> ${esc(f.name)}</label>`).join("")}</div><button class="btn btn-small">Send invites</button></form>` : empty("Everyone's invited!")) : ""}
     </div></div>`;
-  root.querySelectorAll("[data-rsvp]").forEach((b) => b.addEventListener("click", () => {
-    ev.going = ev.going.filter((x) => x !== m.id);
-    ev.maybe = ev.maybe.filter((x) => x !== m.id);
-    if (b.dataset.rsvp) ev[b.dataset.rsvp].push(m.id);
-    S.save();
+  root.querySelectorAll("[data-rsvp]").forEach((b) => b.addEventListener("click", async () => {
+    await S.act("rsvp", ev.id, { status: b.dataset.rsvp || "none" });
     render();
   }));
-  root.querySelector("#inv")?.addEventListener("submit", (e) => {
+  root.querySelector("#inv")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const picked = [...e.target.querySelectorAll("input[name=f]:checked")].map((x) => x.value);
     if (!picked.length) return toast("Pick some friends first.");
-    ev.invited.push(...picked);
-    S.save();
+    await S.act("invite", ev.id, { ids: picked });
     toast(`Invited ${picked.length} friend${picked.length > 1 ? "s" : ""}!`);
     render();
   });
@@ -177,11 +171,14 @@ export function picsPage(root, [handle], query) {
     e.preventDefault();
     const f = e.target;
     try {
-      const src = await shrinkImage(f.f.files[0], 700);
+      const btn = f.querySelector("button.btn");
+      btn.disabled = true;
+      btn.textContent = "Uploading…";
+      const src = await S.uploadImage(await shrinkImage(f.f.files[0], 1000), "pics");
       S.add("photos", { id: uid("ph"), by: m.id, album: f.album.value.trim().slice(0, 30) || "Random Pics", src, caption: f.cap.value.trim().slice(0, 80), ts: Date.now(), comments: [] });
       toast("Pic added!");
       render();
-    } catch (err) { toast(err.message || "Couldn't add that pic (this device's storage may be full)."); }
+    } catch (err) { toast(err.message || "Couldn't add that pic. Try again."); render(); }
   });
   root.querySelector("[data-act=default]")?.addEventListener("click", async () => {
     const src = photoSrc(open);
@@ -211,12 +208,11 @@ export function picsPage(root, [handle], query) {
     S.remove("photos", open.id);
     go(`/u/${h}/pics`);
   });
-  root.querySelector("#pc")?.addEventListener("submit", (e) => {
+  root.querySelector("#pc")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = e.target.t.value.trim();
     if (!t) return;
-    open.comments.push({ from: m.id, ts: Date.now(), text: t.slice(0, 300) });
-    S.save();
+    await S.act("reply", open.id, { text: t.slice(0, 300) });
     render();
   });
 }
@@ -225,19 +221,59 @@ export function picsPage(root, [handle], query) {
 export function aboutPage(root) {
   root.innerHTML = `<div class="page narrow">
     <div class="about-head">${logoMark(64)}<h1 class="page-title">About Thnx4Add</h1></div>
-    ${box("What is this?", `<p>Thnx4Add is a place to make a page that's all you: your own layout, your own song, your Top friends, and a wall your friends can sign. It's a love letter to the early days of social pages, built new from scratch.</p><p><b>This is an early preview.</b> The people here are made-up examples, and the page you make is saved on this device for now. Sharing with real friends is coming soon.</p>`)}
+    ${box("What is this?", `<p>Thnx4Add is a place to make a page that's all you: your own layout, your own song, your Top friends, and a wall your friends can sign. It's a love letter to the early days of social pages, built new from scratch.</p><p>thnx4add is brand new and growing. Found a bug or have an idea? <a href="#/u/pat">Message Pat</a>, who made the site.</p>`)}
     ${box("Made fresh, not copied", `<ul class="plain checks">
       <li>Our own name, logo, colors and page design.</li>
       <li>Our own words for things: Blasts, Props, Fresh Faces, Page Track, Layout codes.</li>
-      <li>Every example song is an original tune made by the site's code.</li>
-      <li>Every example picture is drawn by the site's code.</li>
+      <li>The built-in tunes are original songs made by the site's code.</li>
+      <li>The drawn avatars, glitter pictures and stickers are made by the site's code.</li>
       <li>Addie, our mascot, is a made-up character, not a real person.</li>
     </ul>`)}
     ${box("Safety", `<ul class="plain checks">
       <li>Custom layout code is cleaned: it can change how your page looks, but it can't run scripts or cover the site's buttons.</li>
       <li>Private pages, comment approval, blocking and reporting are built in.</li>
       <li>You must be 13 or older to make a page.</li>
-      <li>Only upload pics and songs you made or have permission to use.</li>
+      <li>Only upload pics you took or have permission to use. Songs come from official players (Spotify, Apple Music, YouTube, SoundCloud, Bandcamp) or our own tunes.</li>
     </ul>`)}
+  </div>`;
+}
+
+// ---------- rules & privacy (plain-language drafts; have a lawyer review before growing) ----------
+export function termsPage(root) {
+  root.innerHTML = `<div class="page narrow">
+    <h1 class="page-title">The Rules</h1>
+    ${box("The short version", `<ul class="plain checks">
+      <li>You must be <b>13 or older</b> to make a page.</li>
+      <li><b>Be nice.</b> No bullying, threats, hate, or harassment.</li>
+      <li><b>Be you.</b> Don't pretend to be someone else.</li>
+      <li><b>Keep it legal and safe.</b> No nudity, no sexual content involving anyone under 18 (ever), no violence, no illegal stuff, no spam or scams.</li>
+      <li><b>Only post what's yours.</b> Pics you took or have permission to share. Don't post other people's private info.</li>
+      <li>Things you post can be seen by other people. Think before you post.</li>
+    </ul>`)}
+    ${box("What happens if someone breaks the rules", `<p>We can remove posts and pages that break the rules, and we may close accounts. Use <b>Report</b> on any page, and <b>Block</b> to stop someone from contacting you.</p>`)}
+    ${box("Your stuff", `<p>You own what you post. By posting, you let thnx4add show it on the site so your friends can see it. You can delete your posts, or your whole page, any time in Settings.</p>`)}
+    ${box("Copyright", `<p>If something on thnx4add uses your work without permission, <a href="#/u/pat">message Pat</a> with a link to it and we'll take it down.</p>`)}
+    <p class="tiny">thnx4add is a new site and these rules may change as it grows. This is a plain-language summary, not legal advice.</p>
+  </div>`;
+}
+
+export function privacyPage(root) {
+  root.innerHTML = `<div class="page narrow">
+    <h1 class="page-title">Privacy</h1>
+    ${box("What we keep", `<ul class="plain checks">
+      <li><b>Your email and password</b>, only for signing in. Your email is never shown on your page. Passwords are stored scrambled, so not even we can read them.</li>
+      <li><b>Your page:</b> what you write, your pics, your layout, your friends, comments, blasts, blogs and so on.</li>
+      <li><b>Mail and chats</b> are only visible to you and the person you're talking to.</li>
+    </ul>`)}
+    ${box("Who can see what", `<ul class="plain checks">
+      <li>Pages, comments, blasts and blogs are public unless you make your page <b>private</b> in Settings.</li>
+      <li>Your birthday is used to show your age and check you're 13 or older.</li>
+    </ul>`)}
+    ${box("What we don't do", `<ul class="plain checks">
+      <li>No ads tracking you around the internet. We don't sell your info.</li>
+      <li>Songs and videos play through their own services (Spotify, Apple Music, YouTube, SoundCloud, Bandcamp); those players follow their own privacy rules.</li>
+    </ul>`)}
+    ${box("Your choices", `<p>Change or delete anything you've posted. Delete your whole page in <a href="#/settings">Settings</a>, which removes everything you made.</p>`)}
+    <p class="tiny">Data is stored with our database provider, Supabase. This is a plain-language summary, not legal advice.</p>
   </div>`;
 }

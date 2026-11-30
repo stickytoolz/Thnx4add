@@ -22,6 +22,7 @@ export function badgesHtml(id, { you = false, max = 4 } = {}) {
 
 /** The pretend people sometimes shuffle their Top 7 (at most every 10 minutes). */
 function pretendShuffle(m) {
+  if (S.LIVE) return; // real people shuffle their own Top 7 on the live site
   const now = Date.now();
   if (now - (m.lastShuffle || 0) < 10 * 60e3) return;
   m.lastShuffle = now;

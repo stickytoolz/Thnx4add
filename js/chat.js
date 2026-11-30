@@ -10,9 +10,7 @@ const typing = new Set();
 
 const pairKey = (a, b) => [a, b].sort().join("|");
 function thread(a, b) {
-  const d = S.data();
-  d.chats = d.chats || {};
-  return (d.chats[pairKey(a, b)] = d.chats[pairKey(a, b)] || []);
+  return S.data().chats[pairKey(a, b)] || [];
 }
 
 const REPLIES = {
@@ -27,7 +25,7 @@ function replyFor(text) {
 }
 
 export function onlineFriends(m) {
-  return S.friendsOf(m.id).filter((f) => f.onNow && f.kind !== "band");
+  return S.friendsOf(m.id).filter((f) => f.onNow && f.kind === "person");
 }
 
 function dock() {
@@ -99,11 +97,10 @@ function onSubmit(e) {
   const text = input.value.trim();
   if (!m || !open || !text) return;
   const friend = S.user(open);
-  thread(m.id, open).push({ from: m.id, text: text.slice(0, 300), ts: Date.now() });
-  S.save();
+  S.add("chatmsgs", { id: `ch${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, from: m.id, to: open, text: text.slice(0, 300), ts: Date.now() });
   drawChat();
   document.querySelector("#chat-dock .chat-form input")?.focus();
-  if (friend && !friend.pw && friend.onNow) {
+  if (!S.LIVE && friend && !friend.pw && friend.onNow) {
     const fid = friend.id;
     setTimeout(() => { typing.add(fid); if (open === fid) drawChat(); }, 700);
     setTimeout(() => {
@@ -115,3 +112,12 @@ function onSubmit(e) {
   }
 }
 
+
+// When a friend messages you, pop the chat open (unless you're already chatting with someone else).
+S.onRemote((p) => {
+  const m = S.me();
+  const x = p?.new;
+  if (!m || p?.eventType !== "INSERT" || x?.kind !== "chatmsg" || x.data?.to !== m.id) return;
+  if (!open) chatWith(x.data.from);
+  else drawChat();
+});

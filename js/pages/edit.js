@@ -42,7 +42,7 @@ export function editPage(root) {
           <fieldset class="seg track-src"><legend>Where's your song from?</legend>
             <label><input type="radio" name="tsrc" value="link" ${m.track?.embed ? "checked" : ""}> A real song (paste a link)</label>
             <label><input type="radio" name="tsrc" value="tune" ${!m.track?.embed && !m.track?.file ? "checked" : ""}> One of our tunes</label>
-            <label><input type="radio" name="tsrc" value="file" ${m.track?.file ? "checked" : ""}> My own music (upload)</label>
+            ${m.track?.file ? `<label><input type="radio" name="tsrc" value="file" checked> My own music (upload)</label>` : ""}
           </fieldset>
           <div class="tsrc-panel" data-for="link">
             <p class="tiny">Paste a song link from <b>Spotify, Apple Music, YouTube, SoundCloud</b> or a <b>Bandcamp</b> embed code. That service's own player shows on your page, and <b>your visitors don't need an account</b> to listen.</p>
@@ -125,7 +125,8 @@ export function editPage(root) {
 
   f.pic.addEventListener("change", async () => {
     try {
-      m.avatar = await shrinkImage(f.pic.files[0], 320);
+      toast("Uploading…");
+      m.avatar = await S.uploadImage(await shrinkImage(f.pic.files[0], 480), "avatars");
       S.save();
       toast("New pic saved!");
       render();
@@ -316,7 +317,8 @@ h2 { color: lime; text-shadow: 0 0 6px lime; }
   f.bgfile.addEventListener("change", async () => {
     try {
       const keep = t.bgImage;
-      t.bgImage = await shrinkImage(f.bgfile.files[0], 900);
+      toast("Uploading…");
+      t.bgImage = await S.uploadImage(await shrinkImage(f.bgfile.files[0], 1400), "backgrounds");
       t = cleanTheme(t);
       if (!t.bgImage) t.bgImage = keep;
       fill();
@@ -402,12 +404,11 @@ export function settingsPage(root) {
       <button class="btn">Save</button></form>`)}
     ${box("Look & feel", `<form id="lookf" class="form">
       <label class="check"><input type="checkbox" name="classic" ${classicOn() ? "checked" : ""}> Classic mode: smaller, packed-in 2006-style pages</label>
-      <p class="tiny">These are saved on this device only.</p></form>`)}
+      <p class="tiny">This one is saved on this device only.</p></form>`)}
     ${box("Blocked", blocked.length ? `<ul class="plain">${blocked.map((u) => `<li>${pic(u, "xs", false)} ${esc(u.name)} <button class="link-btn" data-unblock="${u.id}">Unblock</button></li>`).join("")}</ul>` : "<p class='empty'>You haven't blocked anyone.</p>")}
     ${box("Account", `<p>Page address: <b>thnx4add.com/${esc(m.handle)}</b><br>Member since ${fmtDate(m.joined)}</p>
-      ${m.pw ? "" : `<p class="tiny">You're looking around as a pretend person. Make your own page to keep your stuff.</p>`}
-      <button class="btn btn-ghost" data-act="delete">${m.pw ? "Delete my page" : "Stop being this pretend person"}</button>`)}
-    ${box("Start over", `<p class="tiny">Your page is saved on this device for now. Starting over wipes it and brings back the example people.</p><button class="btn btn-ghost" data-act="reset">Start over</button>`)}
+      <button class="btn btn-ghost" data-act="delete">Delete my page</button>
+      <p class="tiny">Deleting removes your page and everything you made, for good.</p>`)}
   </div>`;
   root.querySelector("#pf").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -425,30 +426,17 @@ export function settingsPage(root) {
     toast("Saved!");
   });
   root.querySelectorAll("[data-unblock]").forEach((b) => b.addEventListener("click", () => {
-    m.blocked = m.blocked.filter((x) => x !== b.dataset.unblock);
-    S.save();
+    S.unblock(b.dataset.unblock);
     render();
   }));
-  root.querySelector("[data-act=delete]").addEventListener("click", () => {
-    if (!m.pw) { S.signOut(); go("/"); return; }
-    if (!confirm("Delete your page for good? Your comments, pics and posts go too.")) return;
-    const d = S.data();
-    delete d.users[m.id];
-    delete d.friends[m.id];
-    Object.keys(d.friends).forEach((k) => (d.friends[k] = d.friends[k].filter((x) => x !== m.id)));
-    Object.values(d.users).forEach((u) => (u.top = u.top.filter((x) => x !== m.id)));
-    d.comments = d.comments.filter((c) => c.on !== m.id && c.from !== m.id);
-    d.photos = d.photos.filter((p) => p.by !== m.id);
-    d.posts = d.posts.filter((p) => p.by !== m.id);
-    d.blasts = d.blasts.filter((p) => p.from !== m.id);
-    d.mail = d.mail.filter((x) => x.from !== m.id && x.to !== m.id);
-    d.requests = d.requests.filter((r) => r.from !== m.id && r.to !== m.id);
-    d.session = { me: null };
-    S.save();
-    toast("Your page was deleted.");
+  root.querySelector("[data-act=delete]").addEventListener("click", async () => {
+    if (!confirm("Delete your page for good? Your comments, pics, posts and friends go too.")) return;
+    if (prompt(`To be sure, type your page address (${m.handle}):`) !== m.handle) return toast("Not deleted.");
+    const r = await S.deleteMe();
+    if (r.error) return toast(r.error);
+    toast("Your page was deleted. Bye for now!");
     go("/");
   });
-  root.querySelector("[data-act=reset]").addEventListener("click", () => document.getElementById("demo-reset").click());
 }
 
 export { trackKey };

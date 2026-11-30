@@ -4,11 +4,7 @@ import * as S from "../store.js";
 import { box, pic, nameLink, personCard, empty, link, player, wirePlayers, trackKey, ACTS, actOf, songChips, bigPlayer, MUSIC_ACTS, isMusic } from "../ui.js";
 
 const countPlay = (owner, key) => {
-  if (!owner?.band) return;
-  owner.band.playsToday++;
-  const s = owner.band.songs[Number(String(key).split(":")[1])];
-  if (s) s.plays = (s.plays || 0) + 1;
-  S.save();
+  if (owner?.band) S.act("play", owner.id, { i: Number(String(key).split(":")[1]) || 0 });
 };
 
 export function musicPage(root, _p, query) {

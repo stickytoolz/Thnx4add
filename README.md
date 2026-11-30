@@ -1,5 +1,12 @@
-# Thnx4Add (demo)
-A clickable demo of a 2000s-style social page site. Everyone in it is made up and nothing leaves the browser (saved in localStorage).
+# thnx4add
+A 2000s-style social page site ("Bringing back OG social media"). Live at thnx4add.com.
+
+## How it works
+- Static site (GitHub Pages), no build step. Data lives in **Supabase** (project in `js/config.js`).
+- `supabase/setup.sql` creates everything: one `docs` table with Row Level Security, the `act()` function for shared actions (props, RSVPs, replies, views, plays), `delete_me()`, the new-page trigger (everyone gets Pat + Addie), realtime, and the `pics` storage bucket. Paste it into Supabase → SQL Editor → Run (safe to re-run).
+- `js/store.js` keeps a local copy of everything, sends your changes to Supabase, and receives other people's changes live.
+- The first page ever made is the founder (Pat). Pat's page should use the address `pat`.
+- `js/vendor/supabase-2.119.0.js` is the official Supabase browser library (MIT).
 
 Run locally: `python3 -m http.server 8771` from this folder, then open http://localhost:8771/
 

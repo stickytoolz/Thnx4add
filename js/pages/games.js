@@ -12,9 +12,7 @@ const GAMES = {
 };
 
 function scores(id) {
-  const d = S.data();
-  d.scores = d.scores || {};
-  return (d.scores[id] = d.scores[id] || []);
+  return S.data().scores[id] || [];
 }
 function best(id) {
   const g = GAMES[id];
@@ -23,8 +21,7 @@ function best(id) {
 function addScore(id, score) {
   const m = S.me();
   if (!m) return toast(`You got ${score} ${GAMES[id].unit}! Sign in to save high scores.`);
-  scores(id).push({ by: m.id, score, ts: Date.now() });
-  S.save();
+  S.add("scoreList", { id: `sc${Date.now().toString(36)}`, by: m.id, game: id, score, ts: Date.now() });
   const rank = best(id).findIndex((x) => x.by === m.id && x.score === score) + 1;
   toast(rank ? `${score} ${GAMES[id].unit}! You're #${rank} on the high scores!` : `${score} ${GAMES[id].unit}! Nice try.`);
 }

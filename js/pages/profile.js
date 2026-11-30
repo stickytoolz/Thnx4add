@@ -110,7 +110,7 @@ export function profilePage(root, [handle]) {
   if (m?.id !== u.id && !viewed.has(u.id)) {
     viewed.add(u.id);
     u.views = (u.views || 0) + 1;
-    S.save();
+    S.act("view", u.id);
   }
   themed(root, u);
   const isMe = m?.id === u.id;
@@ -193,12 +193,7 @@ export function profilePage(root, [handle]) {
   wireVideos(root);
   if (u.sparkleCursor) sparkleCursor(root.querySelector(".profile"));
   wirePlayers(root, (owner, key) => {
-    if (owner?.band) {
-      owner.band.playsToday++;
-      const s = owner.band.songs[Number(key.split(":")[1])];
-      if (s) s.plays = (s.plays || 0) + 1;
-      S.save();
-    }
+    if (owner?.band) S.act("play", owner.id, { i: Number(String(key).split(":")[1]) || 0 });
   });
   autoPlay(u, m);
   wireComments(root, m, u);
@@ -232,18 +227,24 @@ export function profilePage(root, [handle]) {
   });
   act("block", () => {
     if (!confirm(`Block ${u.name}? They won't be able to see your page or message you.`)) return;
-    m.blocked = [...new Set([...m.blocked, u.id])];
-    S.unfriend(m.id, u.id);
+    S.block(u.id);
     toast(`${u.name} is blocked. You can undo this in Settings.`);
     go("/home");
   });
   act("chat", () => chatWith(u.id));
   root.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => {
-    rate(u, m, Number(b.dataset.rate));
+    S.rate(u, Number(b.dataset.rate));
     toast(`You rated ${u.name}'s page a ${b.dataset.rate}!`);
     render();
   }));
-  act("report", () => toast("Thanks. In the real site, this sends the page to our safety team."));
+  act("report", () => {
+    const why = prompt(`What's wrong with ${u.name}'s page? (This goes to the thnx4add team, not to them.)`, "");
+    if (why === null) return;
+    const team = S.founder();
+    if (!team || team.id === m.id) return toast("Thanks, noted.");
+    S.add("mail", { id: `ml${Date.now().toString(36)}`, from: m.id, to: team.id, ts: Date.now(), subject: `REPORT: ${u.name} (@${u.handle})`, body: `Page: thnx4add.com/${u.handle}\n\nWhy: ${why.trim().slice(0, 1000) || "(no reason given)"}`, read: false, report: true });
+    toast("Thanks. The thnx4add team will take a look.");
+  });
 }
 
 /** The page's song starts by itself when you open a page (unless you turned that off in Settings). */

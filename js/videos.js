@@ -102,7 +102,7 @@ export function wireVideos(root) {
       if (T.isPlaying(key)) return T.stop();
       T.play(key, T.makeTrack(el.dataset.seed));
       const v = S.data().videos?.find((x) => x.id === el.dataset.clip);
-      if (v) { v.views = (v.views || 0) + 1; S.save(); }
+      if (v) { v.views = (v.views || 0) + 1; S.act("video_view", v.id); }
     });
   });
   if (!raf && root.querySelector(".clip")) raf = requestAnimationFrame(loop);

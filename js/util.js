@@ -1,4 +1,5 @@
 // Small helpers shared by every page of the demo.
+import { PICS_URL } from "./config.js";
 
 /** Escapes text so it can never become HTML or script. */
 export function esc(s) {
@@ -107,8 +108,10 @@ export function shrinkImage(file, max = 360) {
   });
 }
 
-/** Only lets through pictures we made or the user uploaded (never outside links). */
+/** Only lets through pictures we made or people uploaded to thnx4add (never outside links). */
 export function safeImg(src) {
   const s = String(src || "");
-  return /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(s) ? s : "";
+  if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(s)) return s;
+  return isOurPic(s) ? s : "";
 }
+export const isOurPic = (s) => String(s || "").startsWith(PICS_URL) && /^[\w./-]+$/.test(String(s).slice(PICS_URL.length));

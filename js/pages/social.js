@@ -127,7 +127,7 @@ export function mailPage(root, [id], query) {
       if (S.isBlocked(target.id, m.id)) return toast("This person isn't taking messages from you.");
       if (!f.body.value.trim()) return toast("Write a message first.");
       S.add("mail", { id: uid("ml"), from: m.id, to: target.id, ts: Date.now(), subject: f.subject.value.trim().slice(0, 80), body: f.body.value.trim(), read: false, delFrom: false, delTo: false });
-      if (!target.pw && target.kind !== "mascot") {
+      if (!S.LIVE && !target.pw && target.kind !== "mascot") {
         setTimeout(() => {
           S.add("mail", { id: uid("ml"), from: target.id, to: m.id, ts: Date.now(), subject: "Re: " + (f.subject.value.trim() || "hi"), body: share ? ["omg ok I just added them lol", "haha their page is so cute", "wow thnx for sending!!"][Math.floor(Math.random() * 3)] : ["lol hiii!! got ur message", "omg yes!! let's hang out", "haha ok ok. ttyl!", "thnx for the msg!! ur the best"][Math.floor(Math.random() * 4)], read: false, delFrom: false, delTo: false });
           toast(`${target.name} wrote back!`);
@@ -255,11 +255,10 @@ function postCard(p, u, m, short = false) {
 }
 
 function wirePosts(root, m) {
-  root.querySelectorAll("[data-props]").forEach((b) => b.addEventListener("click", () => {
+  root.querySelectorAll("[data-props]").forEach((b) => b.addEventListener("click", async () => {
     const p = S.find("posts", b.dataset.props);
     if (!p || !m) return;
-    p.props = p.props.includes(m.id) ? p.props.filter((x) => x !== m.id) : [...p.props, m.id];
-    S.save();
+    await S.act("props", p.id);
     render();
   }));
   root.querySelectorAll("[data-delpost]").forEach((b) => b.addEventListener("click", () => {
@@ -281,12 +280,11 @@ export function postPage(root, [id]) {
       ${m ? `<form class="form" id="pc"><textarea name="t" rows="3" maxlength="1000" placeholder="Say something nice…" aria-label="Comment"></textarea><button class="btn btn-small">Comment</button></form>` : `<p class="tiny"><a href="#/signin">Sign in</a> to comment.</p>`}
       <ul class="comments">${p.comments.slice().sort((a, b) => b.ts - a.ts).map((c) => { const f = S.user(c.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(c.ts)}</div><p>${escLines(c.text)}</p></div></li>`; }).join("") || `<li>${empty("No comments yet.")}</li>`}</ul>`)}
   </div>`;
-  root.querySelector("#pc")?.addEventListener("submit", (e) => {
+  root.querySelector("#pc")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = e.target.t.value.trim();
     if (!t) return;
-    p.comments.push({ from: m.id, ts: Date.now(), text: t.slice(0, 1000) });
-    S.save();
+    await S.act("reply", p.id, { text: t.slice(0, 1000) });
     render();
   });
   wirePosts(root, m);

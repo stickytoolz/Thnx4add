@@ -2,6 +2,7 @@
 // presets or tweak colors, fonts, patterns and effects. "Layout codes" are just these
 // settings packed into a short text people can share and paste.
 import { SCENES } from "./customcode.js";
+import { isOurPic } from "./util.js";
 
 export const FONTS = {
   rounded: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
@@ -83,7 +84,7 @@ export function cleanTheme(t) {
   out.effect = EFFECTS.includes(t?.effect) ? t.effect : d.effect;
   out.radius = Math.max(0, Math.min(30, Number(t?.radius) || 0));
   out.panelAlpha = Math.max(40, Math.min(100, Number(t?.panelAlpha) || 90));
-  out.bgImage = /^data:image\/(png|jpe?g|webp|gif);/i.test(t?.bgImage || "") ? t.bgImage : "";
+  out.bgImage = /^data:image\/(png|jpe?g|webp|gif);/i.test(t?.bgImage || "") || isOurPic(t?.bgImage) ? t.bgImage : "";
   out.preset = PRESETS[t?.preset] ? t.preset : "";
   out.scene = SCENES[t?.scene] ? t.scene : "none";
   out.code = typeof t?.code === "string" ? t.code.slice(0, 8000) : "";
