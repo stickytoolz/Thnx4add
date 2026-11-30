@@ -11,6 +11,7 @@ import { render, go, pretendReply } from "../app.js";
 import { GRAPHICS, glitterImg, glitterSrc } from "../glitter.js";
 import { renderAboutCode, sparkleCursor, stopSparkles } from "../aboutcode.js";
 import { videoCard, wireVideos } from "../videos.js";
+import { chatWith } from "../chat.js";
 
 const viewed = new Set();
 
@@ -138,6 +139,8 @@ export function profilePage(root, [handle]) {
       <div class="hmu" aria-label="Hit me up">
         ${addButton(m, u)}
         ${!isMe ? `<a class="btn btn-alt" href="${m ? `#/mail?to=${h}` : "#/signin"}">✉ Message</a>` : ""}
+        ${m && friend && !isMe && u.onNow && u.kind !== "band" ? `<button class="btn btn-alt" data-act="chat">💬 Chat</button>` : ""}
+        ${m ? `<a class="btn btn-alt" href="#/mail?to=&share=${h}">📨 Send to a friend</a>` : ""}
         ${m && !isMe ? `<button class="btn btn-alt" data-act="fav">${isFav ? "★ Favorited" : "☆ Favorite"}</button>` : ""}
         <button class="btn btn-alt" data-act="share">⤴ Share</button>
         ${m && !isMe ? `<button class="btn btn-ghost" data-act="block">Block</button><button class="btn btn-ghost" data-act="report">Report</button>` : ""}
@@ -225,6 +228,7 @@ export function profilePage(root, [handle]) {
     toast(`${u.name} is blocked. You can undo this in Settings.`);
     go("/home");
   });
+  act("chat", () => chatWith(u.id));
   act("report", () => toast("Thanks. In the real site, this sends the page to our safety team."));
 }
 

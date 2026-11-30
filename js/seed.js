@@ -197,5 +197,5 @@ export function buildSeed() {
     if (users[by]) videos.push({ id: `vd_${by}`, by, kind: "gen", seed: by + "vid", style, title, ts: now - (k + 2) * 11 * H, views: 120 + k * 377 });
   });
 
-  return { v: 1, users, friends, videos, requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
+  return { v: 1, users, friends, videos, chats: {}, invites: [], requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
 }

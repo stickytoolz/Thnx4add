@@ -8,6 +8,7 @@ import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
 import { stopSparkles } from "./aboutcode.js";
+import { drawChat } from "./chat.js";
 import { startEra, classicOn, setClassic } from "./era.js";
 import { box, pic, nameLink, personCard } from "./ui.js";
 import { homePage } from "./pages/home.js";
@@ -15,7 +16,7 @@ import { profilePage, commentsPage } from "./pages/profile.js";
 import { editPage, layoutPage, topPage, settingsPage } from "./pages/edit.js";
 import { friendsPage, requestsPage, mailPage, blastsPage, blogPage, postPage } from "./pages/social.js";
 import { musicPage } from "./pages/music.js";
-import { videosPage } from "./pages/community.js";
+import { videosPage, invitePage } from "./pages/community.js";
 import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
 
 const main = () => document.getElementById("main");
@@ -41,6 +42,7 @@ const routes = [
   [/^\/browse$/, () => browsePage],
   [/^\/music$/, () => musicPage],
   [/^\/videos$/, () => videosPage],
+  [/^\/invite$/, () => invitePage],
   [/^\/groups$/, () => groupsPage],
   [/^\/group\/([^/]+)$/, () => groupPage],
   [/^\/events$/, () => eventsPage],
@@ -62,6 +64,7 @@ function parseHash() {
 export function render() {
   const { path, query } = parseHash();
   drawTopBar();
+  drawChat();
   const root = main();
   root.className = "";
   root.removeAttribute("style");
@@ -95,7 +98,7 @@ function stopIfGone() {
 function counts(m) {
   const d = S.data();
   return {
-    mail: d.mail.filter((x) => x.to === m.id && !x.read && !x.delTo).length,
+    mail: d.mail.filter((x) => x.to === m.id && !x.read && !x.delTo && !x.trashTo).length,
     reqs: d.requests.filter((r) => r.to === m.id).length,
   };
 }

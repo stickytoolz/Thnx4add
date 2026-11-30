@@ -5,21 +5,39 @@ import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.j
 import { render, go } from "../app.js";
 
 // ---------- friends ----------
+const PER_PAGE = 40;
 export function friendsPage(root, [handle], query) {
   const u = S.byHandle(handle);
   if (!u) return (root.innerHTML = `<div class="page narrow">${box("Page not found", "")}</div>`);
   const q = (query.get("q") || "").toLowerCase();
-  const all = S.friendsOf(u.id).filter((f) => !q || f.name.toLowerCase().includes(q) || f.handle.includes(q));
+  const sort = ["new", "online", "name", "top"].includes(query.get("sort")) ? query.get("sort") : "new";
+  const pg = Math.max(1, Number(query.get("p")) || 1);
+  const everyone = S.friendsOf(u.id);
+  let all = everyone.filter((f) => !q || f.name.toLowerCase().includes(q) || f.handle.includes(q));
+  if (sort === "new") all = all.reverse();
+  if (sort === "online") all = all.sort((a, b) => (b.onNow ? 1 : 0) - (a.onNow ? 1 : 0) || b.lastLogin - a.lastLogin);
+  if (sort === "name") all = all.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "top") all = all.sort((a, b) => ((u.top.indexOf(a.id) + 1) || 999) - ((u.top.indexOf(b.id) + 1) || 999));
+  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  const shown = all.slice((pg - 1) * PER_PAGE, pg * PER_PAGE);
+  const base = `#/u/${encodeURIComponent(u.handle)}/friends?sort=${sort}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   root.innerHTML = `<div class="page">
     <p class="crumbs"><a href="${link(u)}">← ${esc(u.name)}'s page</a></p>
-    ${box(`${esc(u.name)}'s friends (${num(S.friendsOf(u.id).length)})`, `
-      <form class="form inline" id="ff"><input name="q" value="${esc(q)}" placeholder="Find a friend…" aria-label="Find a friend"><button class="btn btn-small">Find</button></form>
-      <div class="grid-people">${all.map((f) => personCard(f, `<div class="tiny">${esc(f.city || "")}</div>`)).join("") || empty("No friends match.")}</div>`)}
+    ${box(`${esc(u.name)}'s friends`, `
+      <div class="friends-bar">
+        <form class="form inline" id="ff"><input name="q" value="${esc(q)}" placeholder="Find a friend…" aria-label="Find a friend"><button class="btn btn-small">Find</button></form>
+        <label class="sort-pick">Sort by <select name="sort">${[["new", "Newest friends"], ["online", "Online now"], ["name", "Name A–Z"], ["top", "Top friends first"]].map(([k, l]) => `<option value="${k}" ${k === sort ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      </div>
+      <p class="friend-count">Showing <b>${shown.length ? (pg - 1) * PER_PAGE + 1 : 0}–${(pg - 1) * PER_PAGE + shown.length}</b> of <b>${num(all.length)}</b> friends${q ? ` matching “${esc(q)}”` : ""}</p>
+      <div class="grid-people">${shown.map((f) => personCard(f, `<div class="tiny">${f.onNow ? `<span class="on-now"><i></i><b>Online Now!</b></span>` : esc(f.city || "")}</div>`)).join("") || empty("No friends match.")}</div>
+      ${pages > 1 ? `<nav class="pager">${Array.from({ length: pages }, (_, i) => `<a href="${base}&p=${i + 1}" class="${i + 1 === pg ? "on" : ""}">${i + 1}</a>`).join("")}</nav>` : ""}`)}
   </div>`;
   root.querySelector("#ff").addEventListener("submit", (e) => {
     e.preventDefault();
-    go(`/u/${encodeURIComponent(u.handle)}/friends?q=${encodeURIComponent(e.target.q.value.trim())}`);
+    go(`/u/${encodeURIComponent(u.handle)}/friends?sort=${sort}&q=${encodeURIComponent(e.target.q.value.trim())}`);
   });
+  root.querySelector("[name=sort]").addEventListener("change", (e) => go(`/u/${encodeURIComponent(u.handle)}/friends?sort=${e.target.value}${q ? `&q=${encodeURIComponent(q)}` : ""}`));
+  void everyone;
 }
 
 export function requestsPage(root) {
@@ -45,40 +63,60 @@ export function requestsPage(root) {
 }
 
 // ---------- mail ----------
+// Each side of a message keeps its own folder: inbox (or sent), saved, or trash.
+const side = (msg, m) => (msg.to === m.id ? "To" : "From");
+const inFolder = (msg, m, folder) => {
+  const mineTo = msg.to === m.id, mineFrom = msg.from === m.id;
+  if (folder === "inbox") return mineTo && !msg.delTo && !msg.trashTo && !msg.savedTo;
+  if (folder === "saved") return (mineTo && msg.savedTo && !msg.trashTo && !msg.delTo) || (mineFrom && msg.savedFrom && !msg.trashFrom && !msg.delFrom);
+  if (folder === "sent") return mineFrom && !msg.delFrom && !msg.trashFrom;
+  if (folder === "trash") return (mineTo && msg.trashTo && !msg.delTo) || (mineFrom && msg.trashFrom && !msg.delFrom);
+  return false;
+};
+const FOLDERS = [["inbox", "Inbox"], ["saved", "Saved"], ["sent", "Sent"], ["trash", "Trash"]];
+
 export function mailPage(root, [id], query) {
   const m = S.me();
   if (!m) return (root.innerHTML = needSignIn());
   const d = S.data();
-  const folder = query.get("f") || "inbox";
+  const folder = FOLDERS.some(([k]) => k === query.get("f")) ? query.get("f") : "inbox";
   const toHandle = query.get("to");
-  const tabs = `<div class="subtabs"><a href="#/mail" class="${folder === "inbox" && !id && !toHandle ? "on" : ""}">Inbox</a><a href="#/mail?f=sent" class="${folder === "sent" ? "on" : ""}">Sent</a><a href="#/mail?to=" class="${toHandle !== null ? "on" : ""}">Write</a></div>`;
+  const count = (f) => d.mail.filter((x) => inFolder(x, m, f)).length;
+  const unread = d.mail.filter((x) => inFolder(x, m, "inbox") && !x.read).length;
+  const tabs = `<div class="subtabs">${FOLDERS.map(([k, l]) => `<a href="#/mail${k === "inbox" ? "" : "?f=" + k}" class="${folder === k && !id && toHandle === null ? "on" : ""}">${l}${k === "inbox" && unread ? ` (${unread})` : k !== "inbox" && count(k) ? ` (${count(k)})` : ""}</a>`).join("")}<a href="#/mail?to=" class="${toHandle !== null ? "on" : ""}">✎ Write</a></div>`;
 
   if (id) {
     const msg = d.mail.find((x) => x.id === id && (x.to === m.id || x.from === m.id));
     if (!msg) return (root.innerHTML = `<div class="page narrow">${tabs}${box("Not found", "")}</div>`);
     if (msg.to === m.id && !msg.read) { msg.read = true; S.save(); }
     const other = S.user(msg.to === m.id ? msg.from : msg.to);
+    const k = side(msg, m);
+    const trashed = msg["trash" + k], saved = msg["saved" + k];
     root.innerHTML = `<div class="page narrow">${tabs}${box(esc(msg.subject || "(no subject)"), `
       <div class="msg-head">${pic(S.user(msg.from), "sm")}<div>From ${nameLink(S.user(msg.from))} to ${nameLink(S.user(msg.to))}<div class="tiny">${fmtDateTime(msg.ts)}</div></div></div>
       <div class="msg-body">${escLines(msg.body)}</div>
-      <div class="btn-row">${other && other.id !== m.id ? `<a class="btn btn-small" href="#/mail?to=${encodeURIComponent(other.handle)}&re=${msg.id}">Reply</a>` : ""}<button class="btn btn-small btn-ghost" data-act="del">Delete</button></div>`)}</div>`;
-    root.querySelector("[data-act=del]").addEventListener("click", () => {
-      if (msg.to === m.id) msg.delTo = true;
-      if (msg.from === m.id) msg.delFrom = true;
-      S.save();
-      go("/mail");
-    });
+      <div class="btn-row">${other && other.id !== m.id ? `<a class="btn btn-small" href="#/mail?to=${encodeURIComponent(other.handle)}&re=${msg.id}">Reply</a>` : ""}
+        ${trashed ? `<button class="btn btn-small btn-alt" data-act="restore">Move back</button><button class="btn btn-small btn-ghost" data-act="forever">Delete forever</button>` : `<button class="btn btn-small btn-alt" data-act="save">${saved ? "★ Saved (unsave)" : "☆ Save"}</button><button class="btn btn-small btn-ghost" data-act="trash">Move to Trash</button>`}</div>`)}</div>`;
+    const act = (n, fn) => root.querySelector(`[data-act=${n}]`)?.addEventListener("click", () => { fn(); S.save(); });
+    act("save", () => { msg["saved" + k] = !saved; toast(saved ? "Moved back." : "Saved!"); render(); });
+    act("trash", () => { msg["trash" + k] = true; toast("Moved to Trash."); go(folder === "inbox" ? "/mail" : "/mail?f=" + folder); });
+    act("restore", () => { msg["trash" + k] = false; toast("Moved back."); render(); });
+    act("forever", () => { if (!confirm("Delete this message forever?")) return; msg["del" + k] = true; go("/mail?f=trash"); });
     return;
   }
 
   if (toHandle !== null) {
     const to = S.byHandle(toHandle);
     const re = d.mail.find((x) => x.id === query.get("re"));
+    const share = query.get("share") ? S.byHandle(query.get("share")) : null;
     const friends = S.friendsOf(m.id);
-    root.innerHTML = `<div class="page narrow">${tabs}${box("Write a message", `<form class="form" id="mf">
-      <label>To <select name="to">${friends.map((f) => `<option value="${f.id}" ${to?.id === f.id ? "selected" : ""}>${esc(f.name)} (${esc(f.handle)})</option>`).join("")}${to && !friends.some((f) => f.id === to.id) ? `<option value="${to.id}" selected>${esc(to.name)}</option>` : ""}</select></label>
-      <label>Subject<input name="subject" maxlength="80" value="${re ? "Re: " + esc(re.subject.replace(/^Re: /, "")) : ""}"></label>
-      <label>Message<textarea name="body" rows="7" maxlength="4000"></textarea></label>
+    const subject = re ? "Re: " + re.subject.replace(/^Re: /, "") : share ? `check out ${share.name}'s page!!` : "";
+    const body = share ? `omg go look at ${share.name}'s page:\nthnx4add.com/${share.handle}\n\n${share.kind === "band" ? "their songs are sooo good" : "u guys would get along"}` : "";
+    root.innerHTML = `<div class="page narrow">${tabs}${box(share ? `Send ${esc(share.name)}'s page to a friend` : "Write a message", `<form class="form" id="mf">
+      ${share ? `<div class="share-card">${pic(share, "sm", false)}<div><b>${esc(share.name)}</b><div class="tiny">thnx4add.com/${esc(share.handle)}</div></div></div>` : ""}
+      <label>To <select name="to">${share ? `<option value="">Pick a friend…</option>` : ""}${friends.filter((f) => f.id !== share?.id).map((f) => `<option value="${f.id}" ${to?.id === f.id ? "selected" : ""}>${esc(f.name)} (${esc(f.handle)})</option>`).join("")}${to && !friends.some((f) => f.id === to.id) ? `<option value="${to.id}" selected>${esc(to.name)}</option>` : ""}</select></label>
+      <label>Subject<input name="subject" maxlength="80" value="${esc(subject)}"></label>
+      <label>Message<textarea name="body" rows="7" maxlength="4000">${esc(body)}</textarea></label>
       <button class="btn">Send</button></form>`)}</div>`;
     root.querySelector("#mf").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -90,7 +128,7 @@ export function mailPage(root, [id], query) {
       S.add("mail", { id: uid("ml"), from: m.id, to: target.id, ts: Date.now(), subject: f.subject.value.trim().slice(0, 80), body: f.body.value.trim(), read: false, delFrom: false, delTo: false });
       if (!target.pw && target.kind !== "mascot") {
         setTimeout(() => {
-          S.add("mail", { id: uid("ml"), from: target.id, to: m.id, ts: Date.now(), subject: "Re: " + (f.subject.value.trim() || "hi"), body: ["lol hiii!! got ur message", "omg yes!! let's hang out", "haha ok ok. ttyl!", "thnx for the msg!! ur the best"][Math.floor(Math.random() * 4)], read: false, delFrom: false, delTo: false });
+          S.add("mail", { id: uid("ml"), from: target.id, to: m.id, ts: Date.now(), subject: "Re: " + (f.subject.value.trim() || "hi"), body: share ? ["omg ok I just added them lol", "haha their page is so cute", "wow thnx for sending!!"][Math.floor(Math.random() * 3)] : ["lol hiii!! got ur message", "omg yes!! let's hang out", "haha ok ok. ttyl!", "thnx for the msg!! ur the best"][Math.floor(Math.random() * 4)], read: false, delFrom: false, delTo: false });
           toast(`${target.name} wrote back!`);
           render();
         }, 3500);
@@ -101,8 +139,15 @@ export function mailPage(root, [id], query) {
     return;
   }
 
-  const list = (folder === "sent" ? d.mail.filter((x) => x.from === m.id && !x.delFrom) : d.mail.filter((x) => x.to === m.id && !x.delTo)).sort((a, b) => b.ts - a.ts);
-  root.innerHTML = `<div class="page narrow">${tabs}${box(folder === "sent" ? "Sent" : "Inbox", list.length ? `<ul class="mail-list">${list.map((x) => { const o = S.user(folder === "sent" ? x.to : x.from); return `<li class="${!x.read && folder !== "sent" ? "unread" : ""}"><a href="#/mail/${x.id}">${pic(o, "xs", false)}<span class="who">${esc(o?.name || "someone")}</span><span class="subj">${esc(x.subject || "(no subject)")}</span><span class="tiny">${ago(x.ts)}</span></a></li>`; }).join("")}</ul>` : empty("Nothing here yet."))}</div>`;
+  const list = d.mail.filter((x) => inFolder(x, m, folder)).sort((a, b) => b.ts - a.ts);
+  const title = FOLDERS.find(([k]) => k === folder)[1];
+  root.innerHTML = `<div class="page narrow">${tabs}${box(title, list.length ? `<ul class="mail-list">${list.map((x) => { const o = S.user(x.from === m.id ? x.to : x.from); return `<li class="${!x.read && x.to === m.id ? "unread" : ""}"><a href="#/mail/${x.id}">${pic(o, "xs", false)}<span class="who">${x.from === m.id ? "To: " : ""}${esc(o?.name || "someone")}</span><span class="subj">${esc(x.subject || "(no subject)")}</span><span class="tiny">${ago(x.ts)}</span></a></li>`; }).join("")}</ul>` : empty(folder === "trash" ? "Trash is empty." : folder === "saved" ? "Nothing saved. Open a message and press Save to keep it here." : "Nothing here yet."), "", folder === "trash" && list.length ? `<button class="btn btn-tiny btn-ghost" data-act="empty">Empty Trash</button>` : "")}</div>`;
+  root.querySelector("[data-act=empty]")?.addEventListener("click", () => {
+    if (!confirm("Delete everything in Trash forever?")) return;
+    list.forEach((x) => { if (x.to === m.id && x.trashTo) x.delTo = true; if (x.from === m.id && x.trashFrom) x.delFrom = true; });
+    S.save();
+    render();
+  });
 }
 
 // ---------- blasts ----------
