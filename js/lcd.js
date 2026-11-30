@@ -31,7 +31,8 @@ function glyphs(text) {
   return [...String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()].map((ch) => FONT[ch] || (ch.trim() ? FONT["?"] : FONT[" "]));
 }
 
-const CELL = 3; // one dot every 3 screen pixels
+const CELL = 2.2; // one dot every 2.2 screen pixels (small, crisp letters)
+const DOT = CELL * 0.74; // the lit part of each dot, leaving a thin dark gap
 const ROWS = 18; // two 7-dot lines with gaps
 const COLORS = { bg: "#060606", ghost: "rgba(255,255,255,0.045)", lit: "#ffffff", dim: "#b9b9b9", by: "#a9a9a9", hot: "#ffd23a", peak: "#ff3b3b", bar: "#4fd64f", barDim: "#2f6e2f" };
 
@@ -43,7 +44,7 @@ function setup(cv) {
   let st = state.get(cv);
   if (!st || st.w !== w || st.dpr !== dpr) {
     cv.width = w * dpr;
-    cv.height = ROWS * CELL * dpr;
+    cv.height = Math.round(ROWS * CELL * dpr);
     const cols = Math.floor(w / CELL);
     // unlit dots are drawn once and reused, like the faint grid on an old screen
     const ghost = document.createElement("canvas");
@@ -54,7 +55,7 @@ function setup(cv) {
     g.fillStyle = COLORS.bg;
     g.fillRect(0, 0, w, ROWS * CELL);
     g.fillStyle = COLORS.ghost;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < cols; x++) g.fillRect(x * CELL, y * CELL, CELL - 1, CELL - 1);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < cols; x++) g.fillRect(x * CELL, y * CELL, DOT, DOT);
     st = { w, dpr, cols, ghost, peaks: st?.peaks || [] };
     state.set(cv, st);
   }
@@ -71,7 +72,7 @@ function drawText(c, gl, col0, row0, colMin, colMax, color) {
       if (!bits) continue;
       for (let k = 0; k < 5; k++) {
         const x = cx + k;
-        if (bits & (16 >> k) && x >= colMin && x < colMax) c.fillRect(x * CELL, (row0 + r) * CELL, CELL - 1, CELL - 1);
+        if (bits & (16 >> k) && x >= colMin && x < colMax) c.fillRect(x * CELL, (row0 + r) * CELL, DOT, DOT);
       }
     }
   });
@@ -95,25 +96,33 @@ export function drawScreen(cv, live) {
   const by = glyphs(cv.dataset.by || "");
   const t = performance.now() / 1000;
 
-  // line 1: song name, scrolls across the screen while playing if it doesn't fit
-  const titleCols = title.length * 6;
+  // A line that doesn't fit scrolls across by itself (each line on its own), so the
+  // whole song name and artist can always be read.
+  let overflow = false;
+  const line = (gl, row, end, color) => {
+    const cols = gl.length * 6;
+    if (cols <= end - 1) return drawText(c, gl, 1, row, 0, end, color);
+    overflow = true;
+    const loop = cols + 12;
+    const off = Math.floor((t * 12) % loop);
+    drawText(c, gl, 1 - off, row, 0, end, color);
+    drawText(c, gl, 1 - off + loop, row, 0, end, color);
+  };
+
   if (marquee) {
     // classic scrolling sign: comes in from the right, slides off the left, repeats
+    const titleCols = title.length * 6;
     const loop = Math.max(titleCols + 18, textEnd + 1);
     const x = textEnd - Math.floor((t * 14) % loop);
     drawText(c, title, x, 1, 0, textEnd, COLORS.lit);
     drawText(c, title, x + loop, 1, 0, textEnd, COLORS.lit);
-  } else if (live && titleCols > textEnd - 1) {
-    const loop = titleCols + 12;
-    const off = Math.floor((t * 14) % loop);
-    drawText(c, title, 1 - off, 1, 0, textEnd, COLORS.lit);
-    drawText(c, title, 1 - off + loop, 1, 0, textEnd, COLORS.lit);
-  } else drawText(c, title, 1, 1, 0, textEnd, COLORS.lit);
+  } else line(title, 1, textEnd, COLORS.lit);
 
   // line 2: who made it, with a running clock while playing
   const timeCols = live ? 31 : 0;
-  drawText(c, by, 1, 10, 0, textEnd - timeCols, COLORS.by);
+  line(by, 10, textEnd - timeCols, COLORS.by);
   if (live) drawText(c, glyphs(clock(T.elapsed())), textEnd - 30, 10, 0, textEnd, COLORS.hot);
+  cv.dataset.overflow = overflow ? "1" : "";
 
   // the bouncing bars
   const lv = live ? T.levels(bars) : new Array(bars).fill(0);
@@ -124,11 +133,11 @@ export function drawScreen(cv, live) {
     for (let y = 0; y < h; y++) {
       const row = ROWS - 1 - y;
       c.fillStyle = y > 12 ? COLORS.peak : y > 9 ? COLORS.hot : live ? COLORS.bar : COLORS.barDim;
-      c.fillRect((x0 + b * 3) * CELL, row * CELL, CELL * 2 - 1, CELL - 1);
+      c.fillRect((x0 + b * 3) * CELL, row * CELL, CELL + DOT, DOT);
     }
     if (live && peak > h) {
       c.fillStyle = COLORS.peak;
-      c.fillRect((x0 + b * 3) * CELL, (ROWS - 1 - Math.floor(peak)) * CELL, CELL * 2 - 1, CELL - 1);
+      c.fillRect((x0 + b * 3) * CELL, (ROWS - 1 - Math.floor(peak)) * CELL, CELL + DOT, DOT);
     }
   }
 }
@@ -153,7 +162,11 @@ export function watchScreens(root) {
 // the scrolling screens on top of Apple / Spotify / YouTube / SoundCloud players
 setInterval(() => {
   if (document.hidden) return;
-  document.querySelectorAll('canvas.lcd-screen[data-marquee="1"]').forEach((cv) => drawScreen(cv, false));
+  // scrolling signs, and long names on players that aren't playing right now
+  document.querySelectorAll('canvas.lcd-screen[data-marquee="1"], canvas.lcd-screen[data-overflow="1"]').forEach((cv) => {
+    const p = cv.closest(".player");
+    if (!(p && T.isPlaying(p.dataset.trackKey))) drawScreen(cv, false);
+  });
 }, 70);
 
 function tick() {
