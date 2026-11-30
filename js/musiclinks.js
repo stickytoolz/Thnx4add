@@ -113,6 +113,19 @@ export function parseMusicLink(input) {
 
 const ALLOWED_EMBEDS = /^https:\/\/(open\.spotify\.com\/embed\/|embed\.music\.apple\.com\/|www\.youtube-nocookie\.com\/embed\/|w\.soundcloud\.com\/player\/\?|bandcamp\.com\/EmbeddedPlayer\/)/;
 
+/** The Apple Music song number from a link (music.apple.com/…?i=123 or …/song/name/123). */
+export function appleSongId(link) {
+  try {
+    const u = new URL(String(link || ""));
+    if (!/(^|\.)music\.apple\.com$/.test(u.hostname)) return "";
+    const i = u.searchParams.get("i");
+    if (i && /^\d{1,15}$/.test(i)) return i;
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (parts[1] === "song" && /^\d{1,15}$/.test(parts[parts.length - 1])) return parts[parts.length - 1];
+  } catch { /* not a link */ }
+  return "";
+}
+
 /** The official player for a saved song link. Re-checks the address every time. */
 export function embedHtml(track, label = "Page Track") {
   const again = parseMusicLink(track?.embed || "");

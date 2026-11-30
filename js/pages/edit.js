@@ -6,7 +6,7 @@ import { SCENES, applyCustomCode, sceneHtml } from "../customcode.js";
 import { classicOn, setClassic } from "../era.js";
 import { PRESETS, FONTS, PATTERNS, BORDERS, EFFECTS, applyTheme, cleanTheme, themeToCode, codeToTheme } from "../themes.js";
 import { TRACK_NAMES } from "../tunes.js";
-import { parseMusicLink, embedHtml, SERVICES } from "../musiclinks.js";
+import { parseMusicLink, embedHtml, SERVICES, appleSongId } from "../musiclinks.js";
 import { SNIPPETS } from "../aboutcode.js";
 import { watchScreens } from "../lcd.js";
 import { box, pic, needSignIn, picOf, player, wirePlayers, trackKey, personCard } from "../ui.js";
@@ -181,7 +181,17 @@ export function editPage(root) {
     if (srcPick === "link") {
       const r = parseMusicLink(f.songlink.value);
       if (r.error) return toast(r.error);
-      m.track = { seed: m.handle, name: "", by: "", file: "", service: r.service, embed: r.embed, height: r.height, link: r.link };
+      const same = m.track?.embed === r.embed;
+      m.track = { seed: m.handle, name: same ? m.track.name || "" : "", by: same ? m.track.by || "" : "", preview: same ? m.track.preview || "" : "", file: "", service: r.service, embed: r.embed, height: r.height, link: r.link };
+      if (r.service === "apple" && !m.track.preview) {
+        // look up the song name, artist and 30-second preview for the retro player
+        const want = r.embed;
+        S.appleSong(appleSongId(r.link)).then((x) => {
+          if (!x || m.track?.embed !== want) return;
+          Object.assign(m.track, { name: x.name, by: x.artist, preview: x.preview, link: x.link || m.track.link });
+          S.save();
+        });
+      }
     } else if (srcPick === "tune" || !m.track?.file) {
       const i = Number(f.trackSeed.value);
       m.track = { seed: m.handle + "-" + i, name: TRACK_NAMES[i], by: "thnx4add tunes", file: "" };

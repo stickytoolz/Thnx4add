@@ -269,6 +269,16 @@ export function onSave(fn) { subs.add(fn); }
 export const storageWorks = () => true;
 export const isReady = () => ready;
 
+// ---------- Apple Music song info (name, artist, 30-second preview) ----------
+const appleCache = new Map();
+export async function appleSong(id) {
+  if (!id) return null;
+  if (!appleCache.has(id)) {
+    appleCache.set(id, sb.rpc("apple_song", { p_id: String(id) }).then(({ data, error }) => (error || !data?.preview ? null : data)).catch(() => null));
+  }
+  return appleCache.get(id);
+}
+
 // ---------- pictures ----------
 /** Uploads a picture (from shrinkImage) and gives back its web address. */
 export async function uploadImage(dataUrl, folder = "pics") {

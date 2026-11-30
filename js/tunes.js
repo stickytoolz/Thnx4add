@@ -11,6 +11,7 @@ let analyser = null;
 let freqData = null;
 let startedAt = 0;
 let gainRef = 0.2;
+let fakeBars = false;
 const listeners = new Set();
 
 // Browsers keep sound off until the visitor has tapped or pressed a key on the site.
@@ -54,6 +55,12 @@ function audio() {
 /** Live loudness for n bars (0..1), low notes on the left. Empty when nothing plays. */
 export function levels(n) {
   const out = new Array(n).fill(0);
+  if (playing && fakeBars) {
+    // a made-up but lively beat (about 120 beats a minute)
+    const t = (fileAudio?.currentTime || performance.now() / 1000) * 2;
+    const kick = Math.pow(1 - (t % 1), 3);
+    return out.map((_, i) => Math.min(1, 0.18 + kick * (0.8 - i * 0.07) + Math.random() * 0.35 * (0.6 + Math.sin(t * 3.1 + i) * 0.4)));
+  }
   if (!playing || !analyser) return out;
   analyser.getByteFrequencyData(freqData);
   const bins = freqData.length;
@@ -165,6 +172,33 @@ export function playFile(key, src) {
   } catch { /* bars just stay still */ }
   fileAudio.play().catch(() => startOnFirstTap());
   playing = key;
+  notify();
+}
+
+/** Plays a song preview from Apple (on repeat, like an old page song).
+ *  The bars follow the real sound when Apple's server allows it; otherwise they dance to a beat. */
+export function playUrl(key, url) {
+  stop();
+  if (!/^https:\/\/audio-ssl\.itunes\.apple\.com\//.test(String(url))) return;
+  const start = (cors) => {
+    const a = new Audio();
+    if (cors) a.crossOrigin = "anonymous";
+    a.src = url;
+    a.loop = true;
+    a.volume = 0.7;
+    fileAudio = a;
+    fakeBars = !cors;
+    if (cors) {
+      try { audio(); ctx.createMediaElementSource(a).connect(master); } catch { fakeBars = true; }
+    }
+    a.addEventListener("error", () => {
+      // Apple didn't allow reading the sound: play it plainly instead
+      if (cors && fileAudio === a && playing === key) { a.pause(); start(false); }
+    }, { once: true });
+    a.play().catch((e) => { if (e?.name === "NotAllowedError") startOnFirstTap(); });
+  };
+  playing = key;
+  start(true);
   notify();
 }
 

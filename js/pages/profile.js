@@ -5,7 +5,7 @@ import * as S from "../store.js";
 import * as T from "../tunes.js";
 import { applyTheme, cleanTheme } from "../themes.js";
 import { applyCustomCode, sceneHtml } from "../customcode.js";
-import { embedHtml } from "../musiclinks.js";
+import { embedHtml, appleSongId } from "../musiclinks.js";
 import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc, ACTS, actOf, songChips, bigPlayer } from "../ui.js";
 import { render, go, pretendReply } from "../app.js";
 import { GRAPHICS, glitterImg, glitterSrc } from "../glitter.js";
@@ -16,6 +16,32 @@ import { badgesHtml, rating, rate } from "../drama.js";
 import { importBox, runImport, dismissImport } from "../importold.js";
 
 const viewed = new Set();
+
+// Apple Music page songs play as a 30-second preview in our own retro player.
+const appleInfo = new Map(); // song id → { name, artist, preview, art, link } (or null)
+function appleTrack(u) {
+  const t = u.track;
+  if (!t?.embed || t.service !== "apple") return null;
+  if (t.preview) return { name: t.name, by: t.by, preview: t.preview, link: t.link };
+  const id = appleSongId(t.link || t.embed);
+  const info = appleInfo.get(id);
+  if (info) return { name: info.name, by: info.artist, preview: info.preview, link: info.link || t.link };
+  if (id && !appleInfo.has(id)) {
+    appleInfo.set(id, null);
+    S.appleSong(id).then((x) => {
+      if (!x) return;
+      appleInfo.set(id, x);
+      const m = S.me();
+      if (m && m.id === u.id && m.track?.embed === t.embed) {
+        Object.assign(m.track, { name: x.name, by: x.artist, preview: x.preview, link: x.link || m.track.link });
+        S.save();
+      }
+      if (location.hash.replace(/^#\/u\//, "").toLowerCase() === u.handle.toLowerCase()) render({ keepScroll: true });
+    });
+  }
+  return null;
+}
+const appleChip = (link) => (link ? `<a class="p-chip" href="${esc(link)}" target="_blank" rel="noopener">Apple Music ↗</a>` : "");
 
 const INTEREST_LABELS = [["general", "General"], ["music", "Music"], ["movies", "Movies"], ["tv", "TV"], ["books", "Books"], ["heroes", "Heroes"]];
 const DETAIL_LABELS = [["relationship", "Relationship"], ["herefor", "Here to meet"], ["hometown", "Hometown"], ["zodiac", "Sign"], ["smoke", "Smoke"], ["drink", "Drink"], ["kids", "Kids"], ["education", "School"], ["occupation", "Job"]];
@@ -159,6 +185,7 @@ export function profilePage(root, [handle]) {
       ${band.jokes?.length ? `<h3>Jokes</h3><ul class="jokes">${band.jokes.map((j) => `<li>${esc(j)}</li>`).join("")}</ul>` : ""}</div></section>`
     : band
     ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2></header><div class="box-body">${bigPlayer(u)}${band.songs.filter((s) => s.embed).map((s, i) => embedHtml(s, s.name || `Track ${i + 1}`)).join("")}</div></section>`
+    : appleTrack(u) ? player(u, { ...appleTrack(u), seed: "" }, trackKey(u), "Page Track", appleChip(appleTrack(u).link))
     : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track", pageTrackFrom ? songChips(pageTrackFrom, u.track) : "") : "";
 
   const side = `
@@ -264,6 +291,9 @@ function autoPlay(u, m) {
       const pick = bp?.querySelector(`.bp-pick[data-i="${i}"]`);
       if (pick) return pick.click(); // goes through the big player so plays get counted
       T.play(key, T.makeTrack(first.seed));
+    } else if (appleTrack(u)) {
+      if (T.isPlaying(trackKey(u))) return;
+      T.playUrl(trackKey(u), appleTrack(u).preview);
     } else if (u.track && !u.track.embed && !T.isPlaying(trackKey(u))) {
       u.track.file ? T.playFile(trackKey(u), u.track.file) : T.play(trackKey(u), T.makeTrack(u.track.seed));
     } else return;

@@ -143,7 +143,7 @@ export function player(u, track, key, label = "Page Track", side = "") {
   const playing = T.isPlaying(key);
   const title = track.name || "Untitled";
   const by = track.by || u.name;
-  return `<div class="player ${playing ? "is-playing" : ""}" data-track-key="${esc(key)}" data-user="${esc(u.id)}" data-seed="${esc(track.seed || "")}" data-file="${track.file ? "1" : ""}">
+  return `<div class="player ${playing ? "is-playing" : ""}" data-track-key="${esc(key)}" data-user="${esc(u.id)}" data-seed="${esc(track.seed || "")}" data-file="${track.file ? "1" : ""}" data-preview="${esc(track.preview || "")}">
     <button class="play-btn" data-act="play" aria-label="${playing ? "Pause" : "Play"} ${esc(title)}">${playing ? "❚❚" : "▶"}</button>
     <div class="lcd"><canvas class="lcd-screen" data-title="${esc(title)}" data-by="${esc(by)}" aria-hidden="true"></canvas><span class="sr-only">${esc(label)}: ${esc(title)} by ${esc(by)}</span></div>
     <div class="player-side"><span class="player-label">${esc(label)}</span>${side}</div>
@@ -168,7 +168,8 @@ export function wirePlayers(root, onPlay) {
       const key = box.dataset.trackKey;
       if (T.isPlaying(key)) return T.stop();
       const u = S.user(box.dataset.user);
-      if (box.dataset.file && u?.track?.file) T.playFile(key, u.track.file);
+      if (box.dataset.preview) T.playUrl(key, box.dataset.preview);
+      else if (box.dataset.file && u?.track?.file) T.playFile(key, u.track.file);
       else T.play(key, T.makeTrack(box.dataset.seed));
       onPlay?.(u, key);
     });
