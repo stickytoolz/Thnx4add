@@ -372,10 +372,13 @@ export function topPage(root) {
     root.querySelectorAll("[data-out]").forEach((b) => b.addEventListener("click", () => { top = top.filter((x) => x !== b.dataset.out); draw(); }));
     root.querySelectorAll("[data-in]").forEach((b) => b.addEventListener("click", () => { if (top.length < count) top.push(b.dataset.in); draw(); }));
     root.querySelector("[data-act=save]").addEventListener("click", () => {
+      const before = m.top.slice(0, m.topCount);
       m.top = top.slice(0, count);
       m.topCount = count;
       S.save();
-      toast(`Top ${count} saved!`);
+      const out = before.filter((id) => !m.top.includes(id)).map(S.user).filter((u) => u && u.kind !== "mascot");
+      const newNo1 = m.top[0] && m.top[0] !== before[0] ? S.user(m.top[0]) : null;
+      toast(out.length ? `Top ${count} saved! 😱 ${out[0].name} noticed they got bumped…` : newNo1 ? `Top ${count} saved! 👑 ${newNo1.name} is your new #1!` : `Top ${count} saved!`);
       go("/u/" + m.handle);
     });
   };
@@ -393,6 +396,7 @@ export function settingsPage(root) {
       <label class="check"><input type="checkbox" name="private" ${m.private ? "checked" : ""}> Private page: only friends see my full page</label>
       <label class="check"><input type="checkbox" name="approve" ${m.approveComments ? "checked" : ""}> I approve comments before they show up</label>
       <label class="check"><input type="checkbox" name="autoplay" ${m.autoplayOff ? "" : "checked"}> Play Page Tracks automatically when I open a page</label>
+      <label class="check"><input type="checkbox" name="rating" ${m.ratingOff ? "" : "checked"}> Let people rate my page (1 to 10)</label>
       <button class="btn">Save</button></form>`)}
     ${box("Look & feel", `<form id="lookf" class="form">
       <label class="check"><input type="checkbox" name="classic" ${classicOn() ? "checked" : ""}> Classic mode: smaller, packed-in 2006-style pages</label>
@@ -408,6 +412,7 @@ export function settingsPage(root) {
     m.private = e.target.private.checked;
     m.approveComments = e.target.approve.checked;
     m.autoplayOff = !e.target.autoplay.checked;
+    m.ratingOff = !e.target.rating.checked;
     S.save();
     toast("Settings saved!");
   });

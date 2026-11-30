@@ -768,3 +768,24 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .pager { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .pager a { padding: 2px 10px; border: 2px solid var(--ink); border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 700; background: #fff; }
 .pager a.on { background: var(--pink); color: #fff; }
+
+/* ---------- Top 8 drama, badges, ratings, surveys ---------- */
+.top-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.top-badge { display: inline-block; font-size: .78rem; font-weight: 800; background: #fff6c7; color: #4a3500; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 9px; }
+.top-badge a { color: inherit; }
+.top-badge.spot-1 { background: var(--lime); color: var(--ink); }
+.you-in-top { display: inline-block; margin: 4px 0; padding: 2px 10px; background: rgba(255,255,255,.9); color: #b0115f; border-radius: 999px; font-weight: 800; font-size: .9rem; }
+.drama { list-style: none; margin: 8px 0; padding: 0; }
+.drama li { padding: 6px 0; border-top: 1px dashed rgba(0,0,0,.18); }
+.drama li:first-child { border-top: 0; }
+.rate-score { display: flex; align-items: baseline; gap: 2px; }
+.rate-score b { font: 900 2rem/1 var(--head); }
+.rate-btns { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 6px 0 2px; }
+.rate-btns button { padding: 4px 0; border: 2px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font-weight: 800; cursor: pointer; font-size: .8rem; }
+.rate-btns button:hover, .rate-btns button.on { background: var(--pink); border-color: var(--pink); color: #fff; }
+.survey-templates { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.survey-take { margin: 12px 0; }
+.survey-take > summary { list-style: none; display: inline-block; }
+.survey-take > summary::-webkit-details-marker { display: none; }
+.survey-take form { margin-top: 10px; }
+.tag-survey { text-decoration: none; background: var(--sun); }

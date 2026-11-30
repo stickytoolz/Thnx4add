@@ -12,6 +12,7 @@ import { GRAPHICS, glitterImg, glitterSrc } from "../glitter.js";
 import { renderAboutCode, sparkleCursor, stopSparkles } from "../aboutcode.js";
 import { videoCard, wireVideos } from "../videos.js";
 import { chatWith } from "../chat.js";
+import { badgesHtml, rating, rate } from "../drama.js";
 
 const viewed = new Set();
 
@@ -135,6 +136,8 @@ export function profilePage(root, [handle]) {
       ${u.headline ? `<p class="p-headline">“${esc(u.headline)}”</p>` : ""}
       <p class="p-basics">${basicsLine(u)}${band ? ` · <span class="tag tag-band">${actInfo.tag}</span> ${esc(band.genre || "Music")} · <span class="tag tag-label">${esc(band.label)}</span>` : ""}</p>
       <p class="p-mood">${esc(u.moodFace)} Mood: <b>${esc(u.mood || "—")}</b> ${onNowBadge(u)}</p>
+      ${badgesHtml(u.id)}
+      ${m && !isMe && u.top.slice(0, u.topCount).includes(m.id) ? `<p class="you-in-top">💖 You're <b>#${u.top.indexOf(m.id) + 1}</b> in ${esc(u.name)}'s Top ${u.topCount}!</p>` : ""}
       ${u.status ? `<p class="p-status">💬 <b>${esc(u.status)}</b> <span class="tiny">${ago(u.statusTs)}</span></p>` : ""}
       <div class="hmu" aria-label="Hit me up">
         ${addButton(m, u)}
@@ -160,6 +163,8 @@ export function profilePage(root, [handle]) {
     ${!locked && u.kind !== "band" ? box("Details", `<table class="kv">${DETAIL_LABELS.filter(([k]) => (Array.isArray(u.details[k]) ? u.details[k].length : u.details[k])).map(([k, l]) => `<tr><th>${l}</th><td>${esc(Array.isArray(u.details[k]) ? u.details[k].join(", ") : u.details[k])}</td></tr>`).join("") || `<tr><td>${empty("Nothing yet.")}</td></tr>`}</table>`) : ""}
     ${!locked && (u.schools.length || u.work.length) ? box("School & Work", `${u.schools.map((s) => `<p>🎓 <b>${esc(s.name)}</b> <span class="tiny">${esc(s.years || "")}</span></p>`).join("")}${u.work.map((w) => `<p>💼 <b>${esc(w.name)}</b> <span class="tiny">${esc(w.role || "")}</span></p>`).join("")}`) : ""}
     ${groups.length ? box("Groups", `<ul class="plain">${groups.map((g) => `<li><a href="#/group/${g.id}">${esc(g.name)}</a></li>`).join("")}</ul>`) : ""}
+    ${!u.ratingOff && u.kind !== "mascot" ? (() => { const r = rating(u); const mine = r.mine(m); return box("Rate this page", `<div class="rate-score"><b>${r.count ? r.avg.toFixed(1) : "–"}</b><span>/10</span></div><p class="tiny">${r.count ? `from ${num(r.count)} ${r.count === 1 ? "person" : "people"}` : "No ratings yet."}</p>
+      ${m && !isMe ? `<div class="rate-btns" role="group" aria-label="Rate ${esc(u.name)}'s page from 1 to 10">${Array.from({ length: 10 }, (_, i) => `<button class="${mine === i + 1 ? "on" : ""}" data-rate="${i + 1}">${i + 1}</button>`).join("")}</div>${mine ? `<p class="tiny">You gave it a ${mine}.</p>` : `<p class="tiny">How cool is this page?</p>`}` : !m ? `<p class="tiny"><a href="#/signin">Sign in</a> to rate.</p>` : ""}`); })() : ""}
     ${box("Page link", `<div class="addr-box">thnx4add.com/<b>${esc(u.handle)}</b></div>`)}`;
 
   const mainCol = locked
@@ -229,6 +234,11 @@ export function profilePage(root, [handle]) {
     go("/home");
   });
   act("chat", () => chatWith(u.id));
+  root.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => {
+    rate(u, m, Number(b.dataset.rate));
+    toast(`You rated ${u.name}'s page a ${b.dataset.rate}!`);
+    render();
+  }));
   act("report", () => toast("Thanks. In the real site, this sends the page to our safety team."));
 }
 

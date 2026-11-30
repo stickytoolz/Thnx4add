@@ -15,7 +15,7 @@ export function blankUser(o) {
     headline: o.headline || "", mood: o.mood || "", moodFace: o.moodFace || "🙂",
     status: o.status || "", statusTs: o.statusTs || 0,
     avatar: o.avatar || "", joined: o.joined || Date.now(), lastLogin: o.lastLogin || Date.now(),
-    onNow: !!o.onNow, views: o.views || 0,
+    onNow: !!o.onNow, views: o.views || 0, rating: o.rating || { sum: 0, count: 0, by: {} },
     interests: { general: "", music: "", movies: "", tv: "", books: "", heroes: "", ...(o.interests || {}) },
     details: { relationship: "", herefor: [], hometown: "", zodiac: "", smoke: "", drink: "", kids: "", education: "", occupation: "", ...(o.details || {}) },
     schools: o.schools || [], work: o.work || [],
@@ -80,7 +80,7 @@ export function buildSeed() {
   people.forEach(([id, handle, name, pronouns, birthday, city, region, headline, mood, face, preset, interests, aboutMe, wantToMeet], i) => {
     users[id] = blankUser({
       id, handle, name, pronouns, birthday, city, region, headline, mood, moodFace: face, interests, aboutMe, wantToMeet,
-      onNow: i % 3 === 0, views: 300 + ((i * 7919) % 9000), joined: now - (60 + i * 23) * D, lastLogin: now - (i % 5) * 7 * H,
+      onNow: i % 3 === 0, views: 300 + ((i * 7919) % 9000), rating: { sum: (12 + (i * 7) % 30) * (6 + (i % 4)), count: 12 + (i * 7) % 30, by: {} }, joined: now - (60 + i * 23) * D, lastLogin: now - (i % 5) * 7 * H,
       status: ["can't sleep", "who wants tacos", "new pics up!!", "listening to the same song on repeat", "finally friday", "need a new layout, ideas?"][i % 6], statusTs: now - (i + 1) * 3 * H,
       details: {
         relationship: ["Single", "In a relationship", "It's complicated", "Single", "Married", ""][i % 6],

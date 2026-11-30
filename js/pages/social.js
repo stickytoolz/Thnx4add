@@ -3,6 +3,7 @@ import { esc, escLines, ago, num, fmtDateTime, toast, uid } from "../util.js";
 import * as S from "../store.js";
 import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.js";
 import { render, go } from "../app.js";
+import { surveyQuestions, surveyBody, SURVEY_TEMPLATES } from "../drama.js";
 
 // ---------- friends ----------
 const PER_PAGE = 40;
@@ -160,9 +161,13 @@ export function blastsPage(root, [id], query) {
     if (!b) return (root.innerHTML = `<div class="page narrow">${box("Not found", "")}</div>`);
     const u = S.user(b.from);
     const orig = b.repostOf ? d.blasts.find((x) => x.id === b.repostOf) : null;
+    const qs = surveyQuestions(b.body);
     root.innerHTML = `<div class="page narrow"><p class="crumbs"><a href="#/blasts">← All blasts</a></p>${box(esc(b.subject), `
       <div class="msg-head">${pic(u, "sm")}<div>From ${nameLink(u)}<div class="tiny">${fmtDateTime(b.ts)}${orig ? ` · reposted from ${nameLink(S.user(orig.from))}` : ""}</div></div></div>
       <div class="msg-body">${escLines(b.body)}</div>
+      ${qs ? `<details class="survey-take" ${query.get("take") ? "open" : ""}><summary class="btn btn-small btn-alt">📝 Take this survey (${qs.length} questions)</summary>
+        <form class="form" id="sv">${qs.map((q, i) => `<label>${i + 1}. ${esc(q)}<input name="q${i}" maxlength="120"></label>`).join("")}
+        <button class="btn">Post my answers as a Blast</button></form></details>` : ""}
       <div class="btn-row"><button class="btn btn-small" data-act="repost">Repost to my friends</button>${b.from === m.id ? `<button class="btn btn-small btn-ghost" data-act="del">Delete</button>` : `<a class="btn btn-small btn-alt" href="#/mail?to=${encodeURIComponent(u.handle)}&re=">Reply privately</a>`}</div>`)}</div>`;
     root.querySelector("[data-act=repost]").addEventListener("click", () => {
       S.add("blasts", { id: uid("bl"), from: m.id, ts: Date.now(), subject: b.subject.startsWith("RE: ") ? b.subject : "RE: " + b.subject, body: b.body, repostOf: b.repostOf || b.id });
@@ -170,16 +175,34 @@ export function blastsPage(root, [id], query) {
       go("/blasts");
     });
     root.querySelector("[data-act=del]")?.addEventListener("click", () => { S.remove("blasts", b.id); go("/blasts"); });
+    root.querySelector("#sv")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const body = qs.map((q, i) => `${i + 1}. ${q}: ${f["q" + i].value.trim()}`).join("\n") + "\n\nREPOST and tag ur Top 8!!";
+      S.add("blasts", { id: uid("bl"), from: m.id, ts: Date.now(), subject: b.subject.startsWith("RE: ") ? b.subject : "RE: " + b.subject, body, repostOf: b.repostOf || b.id });
+      toast("Your answers went out to all your friends!");
+      go("/blasts");
+    });
     return;
   }
   const friendIds = new Set(d.friends[m.id] || []);
   const list = d.blasts.filter((b) => friendIds.has(b.from) || b.from === m.id).sort((a, b) => b.ts - a.ts);
   root.innerHTML = `<div class="page narrow">
     ${box("Post a Blast", `<p class="tiny">A Blast goes out to <b>all your friends</b> at once. Surveys, show flyers, "repost this"… you know the drill.</p>
-      <form class="form" id="bf" ${query.get("new") ? "" : ""}><label>Subject<input name="subject" maxlength="80" required></label><label>Message<textarea name="body" rows="5" maxlength="4000" required></textarea></label><button class="btn">Send Blast</button></form>`)}
-    ${box("Blasts from your friends", list.length ? `<ul class="blast-list">${list.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a><div class="tiny">from ${nameLink(u)} · ${ago(b.ts)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."))}
+      <div class="survey-templates"><span class="tiny">Start a survey:</span>${SURVEY_TEMPLATES.map(([t], i) => `<button type="button" class="btn btn-tiny btn-alt" data-tpl="${i}">${esc(t)}</button>`).join("")}</div>
+      <form class="form" id="bf"><label>Subject<input name="subject" maxlength="80" required></label><label>Message<textarea name="body" rows="5" maxlength="4000" required></textarea></label><button class="btn">Send Blast</button></form>`)}
+    ${box("Blasts from your friends", list.length ? `<ul class="blast-list">${list.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a>${surveyQuestions(b.body) ? ` <a class="tag tag-survey" href="#/blasts/${b.id}?take=1">📝 survey</a>` : ""}<div class="tiny">from ${nameLink(u)} · ${ago(b.ts)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."))}
   </div>`;
   if (query.get("new")) root.querySelector("#bf [name=subject]").focus();
+  root.querySelectorAll("[data-tpl]").forEach((btn) => btn.addEventListener("click", () => {
+    const [title, qs] = SURVEY_TEMPLATES[Number(btn.dataset.tpl)];
+    const f = root.querySelector("#bf");
+    f.subject.value = `${title.toUpperCase()}!! repost!!`;
+    f.body.value = surveyBody(qs);
+    f.body.rows = 12;
+    f.body.focus();
+    toast("Fill in your answers after each question, then send!");
+  }));
   root.querySelector("#bf").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = e.target;
