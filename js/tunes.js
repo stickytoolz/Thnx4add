@@ -13,6 +13,24 @@ let startedAt = 0;
 let gainRef = 0.2;
 const listeners = new Set();
 
+// Browsers keep sound off until the visitor has tapped or pressed a key on the site.
+// If a song was asked to play before that, it starts on their first tap.
+let waitingForTap = false;
+function startOnFirstTap() {
+  if (waitingForTap) return;
+  waitingForTap = true;
+  const go = () => {
+    waitingForTap = false;
+    ["pointerdown", "keydown", "touchend"].forEach((ev) => window.removeEventListener(ev, go, true));
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    if (fileAudio && fileAudio.paused) fileAudio.play().catch(() => {});
+  };
+  ["pointerdown", "keydown", "touchend"].forEach((ev) => window.addEventListener(ev, go, true));
+}
+
+/** True when the browser is still holding the sound until the first tap. */
+export const needsTap = () => waitingForTap;
+
 /** Sets up the sound output once: everything goes through one analyser so the players can show live bars. */
 function audio() {
   if (!ctx) {
@@ -26,7 +44,10 @@ function audio() {
     freqData = new Uint8Array(analyser.frequencyBinCount);
     master.connect(analyser).connect(ctx.destination);
   }
-  if (ctx.state === "suspended") ctx.resume();
+  if (ctx.state === "suspended") {
+    ctx.resume();
+    if (!navigator.userActivation?.hasBeenActive) startOnFirstTap();
+  }
   return ctx;
 }
 
@@ -142,7 +163,7 @@ export function playFile(key, src) {
     audio();
     ctx.createMediaElementSource(fileAudio).connect(master);
   } catch { /* bars just stay still */ }
-  fileAudio.play().catch(() => {});
+  fileAudio.play().catch(() => startOnFirstTap());
   playing = key;
   notify();
 }

@@ -175,10 +175,7 @@ export function profilePage(root, [handle]) {
       S.save();
     }
   });
-  if (m?.autoplay && u.id !== m.id && u.track && !u.track.embed && !T.isPlaying(trackKey(u))) {
-    // browsers only allow sound after you've clicked somewhere, so this may stay quiet
-    try { u.track.file ? T.playFile(trackKey(u), u.track.file) : T.play(trackKey(u), T.makeTrack(u.track.seed)); } catch { /* ignore */ }
-  }
+  autoPlay(u, m);
   wireComments(root, m, u);
 
   const act = (name, fn) => root.querySelector(`[data-act=${name}]`)?.addEventListener("click", fn);
@@ -216,6 +213,27 @@ export function profilePage(root, [handle]) {
     go("/home");
   });
   act("report", () => toast("Thanks. In the real site, this sends the page to our safety team."));
+}
+
+/** The page's song starts by itself when you open a page (unless you turned that off in Settings). */
+function autoPlay(u, m) {
+  if (m?.autoplayOff) return;
+  try {
+    const first = u.band?.songs?.find((s) => !s.embed);
+    if (u.band) {
+      if (!first) return;
+      const i = u.band.songs.indexOf(first);
+      const key = trackKey(u, i);
+      if (T.isPlaying(key)) return;
+      const bp = document.querySelector(".player.bp");
+      const pick = bp?.querySelector(`.bp-pick[data-i="${i}"]`);
+      if (pick) return pick.click(); // goes through the big player so plays get counted
+      T.play(key, T.makeTrack(first.seed));
+    } else if (u.track && !u.track.embed && !T.isPlaying(trackKey(u))) {
+      u.track.file ? T.playFile(trackKey(u), u.track.file) : T.play(trackKey(u), T.makeTrack(u.track.seed));
+    } else return;
+    if (T.needsTap()) toast("🔊 Tap anywhere to hear " + (u.band ? u.name : `${u.name}'s song`));
+  } catch { /* no sound, no problem */ }
 }
 
 export function commentsPage(root, [handle]) {

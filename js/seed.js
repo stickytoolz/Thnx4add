@@ -21,7 +21,7 @@ export function blankUser(o) {
     schools: o.schools || [], work: o.work || [],
     aboutMe: o.aboutMe || "", wantToMeet: o.wantToMeet || "",
     track: o.track || { seed: o.handle, name: TRACK_NAMES[(o.handle || "").length % TRACK_NAMES.length], by: o.name, file: "" },
-    autoplay: false,
+    autoplayOff: false,
     theme: o.theme || { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
     topCount: o.topCount || 8, top: o.top || [],
     private: false, approveComments: false, blocked: [], favorites: [],

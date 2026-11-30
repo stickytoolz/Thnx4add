@@ -73,10 +73,17 @@ export function render() {
         root.innerHTML = `<div class="page narrow">${box("Oops", `<p>That page hit a snag. <a href="#/">Go home</a></p>`)}</div>`;
       }
       window.scrollTo(0, 0);
+      stopIfGone();
       return;
     }
   }
   root.innerHTML = `<div class="page narrow">${box("Page not found", `<p>Nothing lives here. <a href="#/">Go home</a></p>`)}</div>`;
+}
+
+/** Leaving a page stops its song, unless the same song's player is on the new page too. */
+function stopIfGone() {
+  const key = T.nowPlaying();
+  if (key && ![...document.querySelectorAll(".player")].some((p) => p.dataset.trackKey === key)) T.stop();
 }
 
 // ---------- top bar ----------

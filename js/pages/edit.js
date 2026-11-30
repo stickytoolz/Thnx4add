@@ -57,7 +57,7 @@ export function editPage(root) {
             <label class="btn btn-alt file-btn">Upload my own song (short, under 1.5 MB)<input type="file" name="song" accept="audio/*" hidden></label>
             ${m.track?.file ? `<p class="tiny">Using your upload: <b>${esc(m.track.name)}</b> <button type="button" class="link-btn" data-act="nosong">remove</button></p>` : ""}
           </div>
-          <label class="check"><input type="checkbox" name="autoplay" ${m.autoplay ? "checked" : ""}> Play other people's Page Tracks when I visit (off by default)</label>`)}
+          <label class="check"><input type="checkbox" name="autoplay" ${m.autoplayOff ? "" : "checked"}> Play Page Tracks automatically when I open a page (on by default)</label>`)}
       </div>
       <div>
         ${box(band ? "About the music" : "About me", `
@@ -155,7 +155,7 @@ export function editPage(root) {
     if (own) { m.mood = own.slice(0, 24); m.moodFace = "💭"; }
     else if (picked) { m.mood = picked.value; m.moodFace = picked.dataset.face; }
     m.aboutMe = v("aboutMe").slice(0, 2000);
-    m.autoplay = f.autoplay.checked;
+    m.autoplayOff = !f.autoplay.checked;
     const srcPick = f.tsrc.value;
     if (srcPick === "link") {
       const r = parseMusicLink(f.songlink.value);
@@ -376,7 +376,7 @@ export function settingsPage(root) {
     ${box("Privacy", `<form id="pf" class="form">
       <label class="check"><input type="checkbox" name="private" ${m.private ? "checked" : ""}> Private page: only friends see my full page</label>
       <label class="check"><input type="checkbox" name="approve" ${m.approveComments ? "checked" : ""}> I approve comments before they show up</label>
-      <label class="check"><input type="checkbox" name="autoplay" ${m.autoplay ? "checked" : ""}> Play Page Tracks when I visit pages</label>
+      <label class="check"><input type="checkbox" name="autoplay" ${m.autoplayOff ? "" : "checked"}> Play Page Tracks automatically when I open a page</label>
       <button class="btn">Save</button></form>`)}
     ${box("Blocked", blocked.length ? `<ul class="plain">${blocked.map((u) => `<li>${pic(u, "xs", false)} ${esc(u.name)} <button class="link-btn" data-unblock="${u.id}">Unblock</button></li>`).join("")}</ul>` : "<p class='empty'>You haven't blocked anyone.</p>")}
     ${box("Account", `<p>Page address: <b>thnx4add.com/${esc(m.handle)}</b><br>Member since ${fmtDate(m.joined)}</p>
@@ -388,7 +388,7 @@ export function settingsPage(root) {
     e.preventDefault();
     m.private = e.target.private.checked;
     m.approveComments = e.target.approve.checked;
-    m.autoplay = e.target.autoplay.checked;
+    m.autoplayOff = !e.target.autoplay.checked;
     S.save();
     toast("Settings saved!");
   });
