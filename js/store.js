@@ -65,14 +65,15 @@ function putRow(row) {
   if (!KINDS.includes(kind)) return;
   meta.set(id, { kind, owner, target });
   snap.set(id, stable(data));
-  const item = { ...data, id };
-  if (kind === "user") db.users[id] = { ...blankUser({ id, handle: item.handle, name: item.name }), ...item };
-  else {
-    const list = listFor(kind);
-    const i = list.findIndex((x) => x.id === id);
-    if (i >= 0) list[i] = item;
-    else list.push(item);
-  }
+  const item = kind === "user" ? { ...blankUser({ id, handle: data.handle, name: data.name }), ...data, id } : { ...data, id };
+  // update the existing object in place, so a page that's open (like Edit my page)
+  // keeps pointing at the same thing and its changes still get saved
+  const old = kind === "user" ? db.users[id] : listFor(kind).find((x) => x.id === id);
+  if (old) {
+    Object.keys(old).forEach((k) => delete old[k]);
+    Object.assign(old, item);
+  } else if (kind === "user") db.users[id] = item;
+  else listFor(kind).push(item);
 }
 
 function dropRow(id) {

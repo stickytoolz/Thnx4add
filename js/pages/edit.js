@@ -8,6 +8,7 @@ import { PRESETS, FONTS, PATTERNS, BORDERS, EFFECTS, applyTheme, cleanTheme, the
 import { TRACK_NAMES } from "../tunes.js";
 import { parseMusicLink, embedHtml, SERVICES } from "../musiclinks.js";
 import { SNIPPETS } from "../aboutcode.js";
+import { watchScreens } from "../lcd.js";
 import { box, pic, needSignIn, picOf, player, wirePlayers, trackKey, personCard } from "../ui.js";
 import { render, go } from "../app.js";
 
@@ -119,6 +120,7 @@ export function editPage(root) {
     linkMsg.classList.remove("bad");
     linkMsg.textContent = `✓ ${SERVICES[r.service].name} link. ${SERVICES[r.service].note}`;
     box.innerHTML = embedHtml(r, "Preview");
+    watchScreens(box);
   };
   f.songlink.addEventListener("input", checkLink);
   checkLink();

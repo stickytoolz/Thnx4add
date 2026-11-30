@@ -81,6 +81,7 @@ const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Ma
 
 /** Draws one player's screen. `live` is true when this player's song is the one playing. */
 export function drawScreen(cv, live) {
+  const marquee = cv.dataset.marquee === "1";
   if (!cv.isConnected || !cv.clientWidth) return;
   const st = setup(cv);
   const c = cv.getContext("2d");
@@ -96,7 +97,13 @@ export function drawScreen(cv, live) {
 
   // line 1: song name, scrolls across the screen while playing if it doesn't fit
   const titleCols = title.length * 6;
-  if (live && titleCols > textEnd - 1) {
+  if (marquee) {
+    // classic scrolling sign: comes in from the right, slides off the left, repeats
+    const loop = Math.max(titleCols + 18, textEnd + 1);
+    const x = textEnd - Math.floor((t * 14) % loop);
+    drawText(c, title, x, 1, 0, textEnd, COLORS.lit);
+    drawText(c, title, x + loop, 1, 0, textEnd, COLORS.lit);
+  } else if (live && titleCols > textEnd - 1) {
     const loop = titleCols + 12;
     const off = Math.floor((t * 14) % loop);
     drawText(c, title, 1 - off, 1, 0, textEnd, COLORS.lit);
@@ -142,6 +149,12 @@ export function watchScreens(root) {
     resizer?.observe(cv);
   });
 }
+
+// the scrolling screens on top of Apple / Spotify / YouTube / SoundCloud players
+setInterval(() => {
+  if (document.hidden) return;
+  document.querySelectorAll('canvas.lcd-screen[data-marquee="1"]').forEach((cv) => drawScreen(cv, false));
+}, 70);
 
 function tick() {
   raf = 0;

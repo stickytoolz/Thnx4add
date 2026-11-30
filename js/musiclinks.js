@@ -120,8 +120,11 @@ export function embedHtml(track, label = "Page Track") {
   const svc = SERVICES[again.service];
   const h = again.service === "bandcamp" ? Math.min(470, Math.max(42, Number(track.height) || again.height)) : again.height;
   const title = String(track.name || `${svc.name} player`).replace(/[<>&"]/g, "");
+  const clean = (t) => String(t || "").replace(/[<>&"]/g, "");
+  const marquee = `♪ ${clean(label).toUpperCase()} ♪${track?.name && track.name !== label ? " " + clean(track.name) + " ♪" : ""}`;
   return `<div class="embed-track svc-${again.service}">
-    <div class="embed-label"><span class="player-label">${label.replace(/[<>&"]/g, "")}</span> <span class="tiny">via ${svc.name}</span></div>
+    <div class="lcd lcd-strip"><canvas class="lcd-screen" data-marquee="1" data-title="${marquee}" data-by="via ${clean(svc.name)}" aria-hidden="true"></canvas></div>
+    <span class="sr-only">${clean(label)} via ${clean(svc.name)}</span>
     <iframe src="${again.embed.replace(/"/g, "&quot;")}" height="${h}" title="${title}" loading="lazy"
       allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
       referrerpolicy="strict-origin-when-cross-origin"

@@ -6,6 +6,7 @@ import { parseMusicLink, embedHtml } from "./musiclinks.js";
 import * as S from "./store.js";
 import * as T from "./tunes.js";
 import { nameLink } from "./ui.js";
+import { watchScreens } from "./lcd.js";
 
 const STYLES = ["bars", "rings", "stars", "waves"];
 
@@ -96,6 +97,7 @@ function loop() {
 
 /** Makes the clips on the page move and play. */
 export function wireVideos(root) {
+  watchScreens(root);
   root.querySelectorAll(".clip").forEach((el) => {
     el.querySelector(".clip-play").addEventListener("click", () => {
       const key = "vid:" + el.dataset.clip;

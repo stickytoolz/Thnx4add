@@ -563,13 +563,10 @@ body.on-profile { background: var(--cream); }
 .scene-starfield { --dur: 2.4; } .scene-glitter { --dur: 6; } .scene-snow { --dur: 9; } .scene-hearts { --dur: 9; } .scene-bubbles { --dur: 11; } .scene-code { --dur: 7; } .scene-clouds i { animation-duration: 40s !important; } .scene-lava i { animation-duration: 16s !important; }
 
 /* official music players from other services */
-.embed-track { background: var(--ink); border: var(--line); border-radius: 16px; padding: 8px 10px 4px; margin-bottom: 16px; box-shadow: var(--shadow); }
-.embed-label { display: flex; gap: 8px; align-items: baseline; padding: 0 4px 6px; color: #fff; }
-.embed-label .tiny { color: #fff; opacity: .7; }
-.embed-track iframe { display: block; width: 100%; border: 0; border-radius: 12px; background: #000; }
+.embed-track { background: linear-gradient(180deg, #fbfbfb 0%, #e4e4e4 45%, #cfcfcf 55%, #e9e9e9 100%); border: 1px solid #8a8a8a; border-radius: 8px; padding: 6px; margin-bottom: 16px; box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.12), 0 2px 5px rgba(0,0,0,.35); }
+.lcd-strip { margin-bottom: 6px; }
+.embed-track iframe { display: block; width: 100%; border: 1px solid #6d6d6d; border-radius: 6px; background: #000; box-shadow: 0 1px 0 #fff; }
 .svc-youtube iframe { height: auto; aspect-ratio: 16 / 9; max-height: 360px; }
-.profile .embed-track { background: var(--p-banner); border-color: var(--p-heading); box-shadow: none; }
-.profile .embed-label .player-label { color: var(--p-accent); }
 .link-msg { margin: 0; font-weight: 700; color: #0a7a2a; }
 .link-msg.bad { color: #c0003c; }
 .track-src { flex-direction: column; gap: 4px; }
