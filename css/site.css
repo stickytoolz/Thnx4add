@@ -827,3 +827,4 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .hiscores { margin: 0; padding-left: 22px; }
 .hiscores li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: baseline; padding: 3px 0; }
 .more-panel .tab.on { background: var(--lime); color: var(--ink); }
+.tag-founder { background: var(--pink); color: #fff; }

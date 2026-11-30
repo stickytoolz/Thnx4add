@@ -6,6 +6,8 @@ import { TRACK_NAMES } from "./tunes.js";
 const H = 3600e3, D = 24 * H;
 
 export const MASCOT_ID = "u_addie";
+/** Pat started thnx4add, so everyone gets Pat as a friend automatically. */
+export const FOUNDER_ID = "u_pat";
 /** Everyone has a Top 7. */
 export const TOP_COUNT = 7;
 
@@ -73,7 +75,7 @@ const GLITTER_IDS = ["g_thnx", "g_hi", "g_friday", "g_weekend", "g_miss", "g_lov
 const DJ_MIXES = ["Friday Night Mix Vol. 3", "Mall Food Court Mashup", "Sneaker Squeak Remix", "2AM Bus Ride Mix", "Velvet Rope (Extended)", "Glow Stick Diaries"];
 
 /** Ids of music pages, so older saved demos can pick up ones added later. */
-export const MUSIC_IDS = ["u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet", "u_benny", "u_dot", "u_ava", "u_vhs"];
+export const MUSIC_IDS = ["u_pat", "u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet", "u_benny", "u_dot", "u_ava", "u_vhs"];
 
 export function buildSeed() {
   const now = Date.now();
@@ -107,6 +109,20 @@ export function buildSeed() {
       theme: { ...PRESETS[preset], preset },
     });
   });
+  // Pat: the founder, everyone's first friend
+  users[FOUNDER_ID] = blankUser({
+    id: FOUNDER_ID, handle: "pat", name: "Pat", pronouns: "they/them", city: "", region: "", country: "",
+    headline: "I made thnx4add! Say hi anytime.", mood: "grateful", moodFace: "🙏", onNow: true, views: 1204,
+    status: "thnx 4 being here!!", statusTs: now - 1 * H, joined: now - 1000 * D, lastLogin: now,
+    aboutMe: "<center><font size=\"5\"><b>hi, I'm Pat!</b></font></center>\nI started thnx4add because I missed when the internet felt like hanging out with your friends.\n\nEveryone gets me as a friend when they join. If you need help, have an idea, or find a bug, message me!\n\n<marquee>thnx 4 the add ✦ thnx 4 the add ✦ thnx 4 the add</marquee>",
+    wantToMeet: "Everyone! And you, specifically.",
+    interests: { general: "making websites, old-school internet, music", music: "everything on everyone's Page Tracks", movies: "", tv: "", books: "", heroes: "everyone who leaves a nice comment" },
+    details: { herefor: ["Friends", "Networking"], occupation: "Founder of thnx4add" },
+    theme: { ...PRESETS.classic, preset: "classic" },
+    track: { seed: "pat-theme", name: TRACK_NAMES[2], by: "Pat", file: "" },
+  });
+  users[FOUNDER_ID].founder = true;
+
   // a couple of people decorated their About Me with code, 2006 style
   users.u_jade.aboutMe = '<center><glitter><font size="6">~*~ JaDe ~*~</font></glitter></center>\n<marquee>welcome 2 my page!!! leave a comment or else lol</marquee>\nTheater kid turned barista. I collect <b>glitter pens</b> and <i>bad decisions</i>.\n\n<blink>If you don\'t comment back I WILL notice</blink> <rainbow>xoxo</rainbow>';
   users.u_jade.sparkleCursor = true;
@@ -133,7 +149,7 @@ export function buildSeed() {
   });
 
   // friendships: everybody has Addie, and a web of friends.
-  const ids = Object.keys(users).filter((x) => x !== MASCOT_ID);
+  const ids = Object.keys(users).filter((x) => x !== MASCOT_ID && x !== FOUNDER_ID);
   const friends = {};
   const link = (a, b) => {
     if (a === b) return;
@@ -145,12 +161,15 @@ export function buildSeed() {
     for (let k = 1; k <= 6; k++) link(id, ids[(i + k * 3) % ids.length]);
   });
   link("u_leo", "u_static");
+  ids.forEach((id) => link(id, FOUNDER_ID)); // everybody has Pat
+  link(FOUNDER_ID, MASCOT_ID);
   ids.forEach((id) => {
     const u = users[id];
     u.top = friends[id].filter((x) => x !== MASCOT_ID).slice(0, TOP_COUNT - 1);
     u.top.push(MASCOT_ID);
   });
-  users[MASCOT_ID].top = ids.slice(0, TOP_COUNT);
+  users[MASCOT_ID].top = [FOUNDER_ID, ...ids.slice(0, TOP_COUNT - 1)];
+  users[FOUNDER_ID].top = [MASCOT_ID, ...ids.filter((id) => users[id].kind === "person").slice(0, TOP_COUNT - 1)];
 
   const lines = ["thnx 4 the add!!", "omg your new layout is SO cute", "hiii!! we should hang out soon", "call me later!!", "saw your pics, so jealous lol", "ur in my top 7 now don't make me regret it", "happy friday!!", "LOL that's so true", "miss you, come back to town!", "that show was AMAZING", "can you make me a layout??", "your page track is stuck in my head"];
   const stickers = ["", "", "thnx", "friday", "", "hi", "", "miss", "", "rawr", "", ""];
@@ -163,6 +182,10 @@ export function buildSeed() {
       comments.push({ id: "cm_s" + n, on: id, from: f, ts: now - (n % 40) * 5 * H - k * H, text: lines[(i + k) % lines.length], sticker: gr ? "" : stickers[(i + k * 2) % stickers.length], graphic: gr, approved: true });
       n++;
     });
+  });
+
+  ["u_jade", "u_marcus", "u_sky", "u_dev", "u_kira", "u_static"].forEach((from, k) => {
+    comments.push({ id: "cm_pat" + k, on: FOUNDER_ID, from, ts: now - (k + 1) * 7 * H, text: ["thnx for making this site!!", "omg the layouts on here >>>", "PAT!! hiii", "best site on the internet fr", "can u add more glitter (jk there's enough)", "thnx 4 the add!! play our new song!!"][k], sticker: "", graphic: k % 2 ? "" : ["g_thnx", "g_love", "g_hi"][k / 2], approved: true });
   });
 
   const blasts = [

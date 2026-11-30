@@ -3,7 +3,7 @@ import { esc, $, toast, uid } from "./util.js";
 import { logoMark } from "./art.js";
 import * as S from "./store.js";
 import * as T from "./tunes.js";
-import { blankUser, MASCOT_ID } from "./seed.js";
+import { blankUser, MASCOT_ID, FOUNDER_ID } from "./seed.js";
 import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
@@ -175,7 +175,7 @@ function landingPage(root) {
     <div class="cols-3">
       ${box("Fresh Faces", `<div class="grid-people">${fresh.map((u) => personCard(u)).join("")}</div>`)}
       ${box("Hear Something New", `<div class="grid-people">${bands.map((u) => personCard(u, `<div class="tiny">${esc(u.band.genre)}</div>`)).join("")}</div>`)}
-      ${box("Look around as someone", `<p class="tiny">Just want to poke around? Hop into a pretend account:</p><div class="demo-logins">${["u_jade", "u_marcus", "u_sky", "u_static"].map((id) => { const u = S.user(id); return `<button class="demo-login" data-as="${id}">${pic(u, "xs", false)} ${esc(u.name)}</button>`; }).join("")}</div>`)}
+      ${box("Look around as someone", `<p class="tiny">Just want to poke around? Hop into a pretend account:</p><div class="demo-logins">${["u_pat", "u_jade", "u_marcus", "u_sky", "u_static"].filter((id) => S.user(id)).map((id) => { const u = S.user(id); return `<button class="demo-login" data-as="${id}">${pic(u, "xs", false)} ${esc(u.name)}</button>`; }).join("")}</div>`)}
     </div>
   </div>`;
   root.querySelectorAll("[data-as]").forEach((b) => b.addEventListener("click", () => {
@@ -242,6 +242,11 @@ function signUpPage(root, _p, query) {
     });
     const d = S.data();
     d.users[u.id] = u;
+    // Pat (the founder) is everyone's first friend and starts at #1 in your Top 7
+    if (S.user(FOUNDER_ID)) {
+      S.makeFriends(u.id, FOUNDER_ID);
+      d.comments.push({ id: uid("cm"), on: u.id, from: FOUNDER_ID, ts: Date.now() + 1, text: "Hey!! Thnx 4 joining thnx4add. Message me if you need anything!", graphic: "g_thnx", approved: true });
+    }
     S.makeFriends(u.id, MASCOT_ID);
     d.comments.push({ id: uid("cm"), on: u.id, from: MASCOT_ID, ts: Date.now(), text: "Welcome!! Thnx 4 the add! Go make your Layout super cute.", sticker: "thnx", approved: true });
     const welcome = d.mail.find((x) => x.id === "ml_seed");

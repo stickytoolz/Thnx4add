@@ -37,7 +37,7 @@ export function pic(u, size = "md", withLink = true) {
 
 export function nameLink(u) {
   if (!u) return `<span class="muted">someone</span>`;
-  return `<a href="${link(u)}" class="name-link">${esc(u.name)}</a>${u.kind === "band" ? ` <span class="tag tag-band">${ACTS[actOf(u)].tag}</span>` : ""}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}`;
+  return `<a href="${link(u)}" class="name-link">${esc(u.name)}</a>${u.kind === "band" ? ` <span class="tag tag-band">${ACTS[actOf(u)].tag}</span>` : ""}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}${u.founder ? ' <span class="tag tag-founder">founder</span>' : ""}`;
 }
 
 export function onNowBadge(u) {
