@@ -178,7 +178,7 @@ export function blastsPage(root, [id], query) {
     root.querySelector("#sv")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const f = e.target;
-      const body = qs.map((q, i) => `${i + 1}. ${q}: ${f["q" + i].value.trim()}`).join("\n") + "\n\nREPOST and tag ur Top 8!!";
+      const body = qs.map((q, i) => `${i + 1}. ${q}: ${f["q" + i].value.trim()}`).join("\n") + "\n\nREPOST and tag ur Top 7!!";
       S.add("blasts", { id: uid("bl"), from: m.id, ts: Date.now(), subject: b.subject.startsWith("RE: ") ? b.subject : "RE: " + b.subject, body, repostOf: b.repostOf || b.id });
       toast("Your answers went out to all your friends!");
       go("/blasts");

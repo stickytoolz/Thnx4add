@@ -46,7 +46,7 @@ export function onNowBadge(u) {
   return live ? `<span class="on-now"><i></i><b>Online Now!</b></span>` : `<span class="seen">Seen ${ago(u.lastLogin)}</span>`;
 }
 
-/** A card with a person's pic and name, used in Top 8, friends lists, browse, etc. */
+/** A card with a person's pic and name, used in Top 7, friends lists, browse, etc. */
 export function personCard(u, extra = "") {
   return `<div class="person">${pic(u, "md")}<div class="person-name">${nameLink(u)}</div>${extra}</div>`;
 }

@@ -769,7 +769,7 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .pager a { padding: 2px 10px; border: 2px solid var(--ink); border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 700; background: #fff; }
 .pager a.on { background: var(--pink); color: #fff; }
 
-/* ---------- Top 8 drama, badges, ratings, surveys ---------- */
+/* ---------- Top 7, badges, ratings, surveys ---------- */
 .top-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .top-badge { display: inline-block; font-size: .78rem; font-weight: 800; background: #fff6c7; color: #4a3500; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 9px; }
 .top-badge a { color: inherit; }

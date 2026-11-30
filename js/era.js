@@ -41,8 +41,8 @@ export function signOf(birthday, fallback = "") {
   return SIGNS.find(([n]) => n === fallback) || null;
 }
 
-const H_OPEN = ["Today the stars say", "Big energy today:", "Mercury is doing something weird, so", "The moon is in your Top 8, which means", "Your lucky away message says"];
-const H_MID = ["someone is about to leave you a comment", "it's a good day to change your layout", "an old friend will send you an add", "your Page Track will get stuck in someone's head", "you should finally post that blog", "a surprise Blast is coming your way", "don't move anyone out of your Top 8 today", "your next photo will be your new main pic"];
+const H_OPEN = ["Today the stars say", "Big energy today:", "Mercury is doing something weird, so", "The moon is in your Top 7, which means", "Your lucky away message says"];
+const H_MID = ["someone is about to leave you a comment", "it's a good day to change your layout", "an old friend will send you an add", "your Page Track will get stuck in someone's head", "you should finally post that blog", "a surprise Blast is coming your way", "don't move anyone out of your Top 7 today", "your next photo will be your new main pic"];
 const H_END = ["Lucky color: lime.", "Lucky number: 8.", "Avoid drama (or start some).", "Comment back!!", "Wear the glitter.", "Charge your phone."];
 export function horoscope(sign) {
   const r = seeded(sign + new Date().toDateString());

@@ -164,12 +164,12 @@ function landingPage(root) {
     <section class="hero">
       <div class="hero-text">
         <h1>Your page. Your people. <span class="hl">Your song.</span></h1>
-        <p class="lead">Make a page that's 100% you: glittery layouts, a Page Track, your Top 8, and a wall full of comments from friends.</p>
+        <p class="lead">Make a page that's 100% you: glittery layouts, a Page Track, your Top 7, and a wall full of comments from friends.</p>
         <p><a class="btn btn-big" href="#/signup">Make my page, it's free</a> <a class="btn btn-big btn-alt" href="#/browse">Look around</a></p>
         <p class="tiny">This is a <b>demo</b>: everyone here is made up, and nothing leaves your browser.</p>
       </div>
       <div class="hero-art" aria-hidden="true">
-        <div class="sticker-stack"><span class="sticker st-glitter">thnx 4 the add!</span><span class="sticker st-pop">HIII!!</span><span class="sticker st-neon">Top 8 💖</span></div>
+        <div class="sticker-stack"><span class="sticker st-glitter">thnx 4 the add!</span><span class="sticker st-pop">HIII!!</span><span class="sticker st-neon">Top 7 💖</span></div>
       </div>
     </section>
     <div class="cols-3">

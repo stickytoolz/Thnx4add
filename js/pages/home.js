@@ -63,8 +63,8 @@ export function homePage(root) {
       </aside>
       <div class="home-main">
         ${alerts.length ? `<section class="alerts">${alerts.map((a) => `<div class="alert">${a}</div>`).join("")}</section>` : ""}
-        ${box("Top 8 Drama", `${badgesHtml(m.id, { you: true }) || `<p class="tiny">You're in <b>${spots.length}</b> people's Top friends.</p>`}
-          ${drama.length ? `<ul class="drama">${drama.map((x) => `<li>${x.text} <span class="tiny">${ago(x.ts)}</span></li>`).join("")}</ul>` : `<p class="tiny">No drama yet… check back later 👀</p>`}
+        ${box("Top 7", `${badgesHtml(m.id, { you: true }) || `<p class="tiny">You're in <b>${spots.length}</b> people's Top friends.</p>`}
+          ${drama.length ? `<ul class="drama">${drama.map((x) => `<li>${x.text} <span class="tiny">${ago(x.ts)}</span></li>`).join("")}</ul>` : `<p class="tiny">Nothing new yet… check back later 👀</p>`}
           ${spots.length ? `<p class="tiny">You're in: ${spots.map(({ u, spot }) => `${nameLink(u).replace(/ <span class="tag[^]*$/, "")} (#${spot})`).join(", ")}</p>` : ""}`, "drama-box")}
         ${box("Friend Updates", updates.length ? `<ul class="updates">${updates.map((u) => `<li>${pic(u, "xs")}<div>${nameLink(u)} <span class="upd">${esc(u.status)}</span><div class="tiny">${esc(u.moodFace)} ${ago(u.statusTs)}</div></div></li>`).join("")}</ul>` : empty("Add some friends to see their updates here."))}
         ${box("Blasts from your friends", blasts.length ? `<ul class="blast-list">${blasts.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a><div class="tiny">from ${nameLink(u)} · ${ago(b.ts)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."), "", `<a class="btn btn-small" href="#/blasts?new=1">Post a Blast</a>`)}

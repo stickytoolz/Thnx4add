@@ -1,4 +1,4 @@
-// Top 8 drama: who has you in their Top 8 (and where), badges for being someone's #1,
+// Top 7: who has you in their Top 7 (and where), badges for being someone's #1,
 // notices when you move up, down or out, and the pretend people reshuffling now and then.
 // Also: page ratings and Blast surveys.
 import * as S from "./store.js";
@@ -10,7 +10,7 @@ export function topSpots(id) {
   return S.users().filter((u) => u.id !== id).map((u) => ({ u, spot: u.top.slice(0, u.topCount).indexOf(id) + 1 })).filter((x) => x.spot > 0).sort((a, b) => a.spot - b.spot);
 }
 
-/** Little badges like "👑 #1 in Jade's Top 8". */
+/** Little badges like "👑 #1 in Jade's Top 7". */
 export function badgesHtml(id, { you = false, max = 4 } = {}) {
   const all = topSpots(id).filter((x) => x.spot <= 3);
   if (!all.length) return "";
@@ -20,7 +20,7 @@ export function badgesHtml(id, { you = false, max = 4 } = {}) {
   return `<div class="top-badges">${more > 0 ? "" : ""}${spots.map(({ u, spot }) => `<span class="top-badge spot-${spot}">${medal[spot - 1]} ${you ? "You're " : ""}#${spot} in ${nameLink(u).replace(/ <span class="tag[^]*$/, "")}'s Top ${u.topCount}</span>`).join("")}${more > 0 ? `<span class="top-badge more">+${more} more</span>` : ""}</div>`;
 }
 
-/** The pretend people sometimes shuffle their Top 8 (at most every 10 minutes). */
+/** The pretend people sometimes shuffle their Top 7 (at most every 10 minutes). */
 function pretendShuffle(m) {
   const now = Date.now();
   if (now - (m.lastShuffle || 0) < 10 * 60e3) return;
@@ -42,7 +42,7 @@ function pretendShuffle(m) {
   }
 }
 
-/** Compares your Top 8 spots with last time and returns drama notices (newest first). */
+/** Compares your Top 7 spots with last time and returns drama notices (newest first). */
 export function topDrama(m) {
   pretendShuffle(m);
   const before = m.topSnap || null;
@@ -62,7 +62,7 @@ export function topDrama(m) {
       const who = `<b>${esc(u.name)}</b>`;
       let text;
       if (!a) text = `😍 ${who} put you in their Top ${u.topCount} at <b>#${b}</b>!`;
-      else if (!b) text = `😱 ${who} took you out of their Top ${u.topCount}. The drama!!`;
+      else if (!b) text = `😱 ${who} took you out of their Top ${u.topCount}. 😢`;
       else if (b < a) text = `🎉 You moved <b>up</b> in ${who}'s Top ${u.topCount}: #${a} → <b>#${b}</b>${b === 1 ? " 👑" : ""}`;
       else text = `😬 You moved <b>down</b> in ${who}'s Top ${u.topCount}: #${a} → #${b}`;
       news.push({ ts: Date.now(), text, by: id });
@@ -104,7 +104,7 @@ export function surveyQuestions(body) {
 export const SURVEY_TEMPLATES = [
   ["30 Questions About Me", ["Name", "Nickname", "Birthday", "Favorite color", "Pepsi or Coke", "Last song you listened to", "Last movie you saw", "Celebrity crush", "Ever been in love", "Dream job", "Favorite food", "Favorite holiday", "Cats or dogs", "Night owl or early bird", "What's in your pocket right now", "Last person you texted", "Favorite TV show", "Biggest fear", "Can you whistle", "Ever been on TV", "Favorite smell", "Shoe size", "Number of pillows you sleep with", "What are you wearing", "Best friend", "Favorite word", "Most-used emoji", "Hidden talent", "Where do you want to live", "Who will repost this first"]],
   ["This or That", ["Summer or winter", "Beach or mountains", "Texting or calling", "Pizza or tacos", "Movies or TV", "Sweet or salty", "Early or late", "Mall or online shopping", "Rock or pop", "Glitter or no glitter"]],
-  ["Last Time You…", ["Cried", "Laughed so hard it hurt", "Went to a concert", "Stayed up all night", "Changed your layout", "Got a new Top 8", "Ate fast food", "Sang out loud", "Danced", "Said I love you"]],
+  ["Last Time You…", ["Cried", "Laughed so hard it hurt", "Went to a concert", "Stayed up all night", "Changed your layout", "Got a new Top 7", "Ate fast food", "Sang out loud", "Danced", "Said I love you"]],
 ];
 
 export function surveyBody(questions) {

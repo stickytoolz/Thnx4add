@@ -268,7 +268,7 @@ h2 { color: lime; text-shadow: 0 0 6px lime; }
       <div class="preview-wrap"><div class="tiny">Live preview</div><div id="pv" class="themed preview"><div class="profile" data-owner="preview">
         <section class="banner"><div class="banner-pic"><img class="pic pic-lg" src="${picOf(m)}" alt=""></div><div class="banner-text"><h1 class="p-name">${esc(m.name)}</h1><p class="p-headline">“${esc(m.headline || "your headline here")}”</p><p class="p-mood">${esc(m.moodFace)} Mood: <b>${esc(m.mood)}</b></p></div></section>
         <section class="box"><header class="box-head"><h2>About ${esc(m.name)}</h2></header><div class="box-body"><p>This is how your boxes will look. <a href="#/layout">This is a link.</a></p></div></section>
-        <section class="box"><header class="box-head"><h2>Top 8</h2></header><div class="box-body"><div class="grid-people small">${S.friendsOf(m.id).slice(0, 4).map((u) => personCard(u)).join("")}</div></div></section>
+        <section class="box"><header class="box-head"><h2>Top 7</h2></header><div class="box-body"><div class="grid-people small">${S.friendsOf(m.id).slice(0, 4).map((u) => personCard(u)).join("")}</div></div></section>
       </div></div></div>
     </div></div>`;
   const pv = root.querySelector("#pv");
@@ -353,14 +353,14 @@ export function topPage(root) {
   if (!m) return (root.innerHTML = needSignIn());
   const all = S.friendsOf(m.id);
   let top = m.top.filter((id) => all.some((u) => u.id === id));
-  let count = m.topCount;
+  const count = 7;
   const draw = () => {
     const rest = all.filter((u) => !top.includes(u.id));
     root.innerHTML = `<div class="page">
-      <h1 class="page-title">Pick your Top Friends</h1>
+      <h1 class="page-title">Pick your Top 7</h1>
       <p class="lead">Choose who shows up front and center on your page. (No pressure. Okay, a little pressure.)</p>
       <div class="cols-2 top-edit">
-        ${box(`Your Top <select id="cnt" aria-label="How many">${[4, 8, 12, 16, 24].map((n) => `<option ${n === count ? "selected" : ""}>${n}</option>`).join("")}</select>`, `
+        ${box(`Your Top ${count}`, `
           <ol class="top-list">${top.slice(0, count).map((id, i) => { const u = S.user(id); return `<li>${pic(u, "sm", false)}<span class="grow">${i + 1}. ${esc(u.name)}</span>
             <button class="btn btn-tiny btn-alt" data-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move up">▲</button>
             <button class="btn btn-tiny btn-alt" data-down="${i}" ${i === Math.min(count, top.length) - 1 ? "disabled" : ""} aria-label="Move down">▼</button>
@@ -369,7 +369,6 @@ export function topPage(root) {
           <button class="btn btn-big" data-act="save">Save Top ${count}</button>`)}
         ${box(`All friends (${all.length})`, `<div class="grid-people small">${rest.map((u) => `<div class="person">${pic(u, "md", false)}<div class="person-name">${esc(u.name)}</div><button class="btn btn-tiny" data-in="${u.id}" ${top.length >= count ? "disabled" : ""}>+ Top</button></div>`).join("") || "<p class='empty'>Everyone's already in!</p>"}</div>`)}
       </div></div>`;
-    root.querySelector("#cnt").addEventListener("change", (e) => { count = Number(e.target.value); top = top.slice(0, count); draw(); });
     root.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.up; [top[i - 1], top[i]] = [top[i], top[i - 1]]; draw(); }));
     root.querySelectorAll("[data-down]").forEach((b) => b.addEventListener("click", () => { const i = +b.dataset.down; [top[i + 1], top[i]] = [top[i], top[i + 1]]; draw(); }));
     root.querySelectorAll("[data-out]").forEach((b) => b.addEventListener("click", () => { top = top.filter((x) => x !== b.dataset.out); draw(); }));

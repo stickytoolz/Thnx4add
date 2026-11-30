@@ -1,6 +1,6 @@
 // Games: two little originals with high-score lists.
 //  • Sparkle Catch: move the speech bubble, catch sparkles and hearts, dodge the lag bolts.
-//  • Top 8 Memory: flip cards to match your friends' pics in as few moves as you can.
+//  • Top 7 Memory: flip cards to match your friends' pics in as few moves as you can.
 import { esc, ago, num, toast } from "../util.js";
 import * as S from "../store.js";
 import { box, empty, nameLink, picOf } from "../ui.js";
@@ -8,7 +8,7 @@ import { render } from "../app.js";
 
 const GAMES = {
   catch: { name: "Sparkle Catch", icon: "✨", blurb: "Catch the sparkles and hearts. Dodge the lag bolts. 3 lives.", higher: true, unit: "points" },
-  memory: { name: "Top 8 Memory", icon: "🃏", blurb: "Match the pairs of friends in as few moves as you can.", higher: false, unit: "moves" },
+  memory: { name: "Top 7 Memory", icon: "🃏", blurb: "Match the pairs of friends in as few moves as you can.", higher: false, unit: "moves" },
 };
 
 function scores(id) {
@@ -155,16 +155,16 @@ function sparkleCatch(el) {
   return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); };
 }
 
-// ---------- Top 8 Memory ----------
+// ---------- Top 7 Memory ----------
 function memory(el) {
   const m = S.me();
   let people = m ? m.top.map(S.user).filter(Boolean) : [];
-  if (people.length < 8) people = [...people, ...S.users().filter((u) => u.kind !== "mascot" && !people.includes(u))].slice(0, 8);
-  people = people.slice(0, 8);
+  if (people.length < 7) people = [...people, ...S.users().filter((u) => u.kind !== "mascot" && !people.includes(u))].slice(0, 7);
+  people = people.slice(0, 7);
   let cards = [...people, ...people].map((u, i) => ({ u, k: i })).sort(() => Math.random() - 0.5);
   let flipped = [], matched = new Set(), moves = 0, lock = false;
   const draw = () => {
-    el.innerHTML = `<div class="game-hud"><span>Moves: <b>${moves}</b></span><span>Pairs: <b>${matched.size}/8</b></span></div>
+    el.innerHTML = `<div class="game-hud"><span>Moves: <b>${moves}</b></span><span>Pairs: <b>${matched.size}/7</b></span></div>
       <div class="mem-grid">${cards.map((cd, i) => { const up = flipped.includes(i) || matched.has(cd.u.id); return `<button class="mem-card ${up ? "up" : ""} ${matched.has(cd.u.id) ? "done" : ""}" data-i="${i}" aria-label="${up ? esc(cd.u.name) : "Hidden card"}" ${matched.has(cd.u.id) ? "disabled" : ""}>${up ? `<img src="${picOf(cd.u)}" alt=""><span>${esc(cd.u.name)}</span>` : `<span class="mem-back">+</span>`}</button>`; }).join("")}</div>`;
     el.querySelectorAll(".mem-card").forEach((b) => b.addEventListener("click", () => flip(Number(b.dataset.i))));
   };
@@ -179,7 +179,7 @@ function memory(el) {
         matched.add(cards[a].u.id);
         flipped = [];
         bleep(880, 0.12);
-        if (matched.size === 8) { draw(); addScore("memory", moves); setTimeout(rerenderIfHere, 1500); return; }
+        if (matched.size === 7) { draw(); addScore("memory", moves); setTimeout(rerenderIfHere, 1500); return; }
       } else {
         lock = true;
         setTimeout(() => { flipped = []; lock = false; draw(); }, 800);

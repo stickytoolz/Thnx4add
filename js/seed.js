@@ -6,6 +6,8 @@ import { TRACK_NAMES } from "./tunes.js";
 const H = 3600e3, D = 24 * H;
 
 export const MASCOT_ID = "u_addie";
+/** Everyone has a Top 7. */
+export const TOP_COUNT = 7;
 
 export function blankUser(o) {
   return {
@@ -23,7 +25,7 @@ export function blankUser(o) {
     track: o.track || { seed: o.handle, name: TRACK_NAMES[(o.handle || "").length % TRACK_NAMES.length], by: o.name, file: "" },
     autoplayOff: false,
     theme: o.theme || { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
-    topCount: o.topCount || 8, top: o.top || [],
+    topCount: TOP_COUNT, top: o.top || [],
     private: false, approveComments: false, blocked: [], favorites: [],
     band: o.band || null,
   };
@@ -62,7 +64,7 @@ const bands = [
 ];
 
 const JOKES = {
-  u_benny: ["I told my phone I needed a break. Now it's on 1%.", "My Top 8 is just people who owe me money.", "Dial-up taught me patience. Wi-Fi took it back.", "I burned my friend a mix CD. It was the same song 14 times. We're not friends anymore. The song was great though."],
+  u_benny: ["I told my phone I needed a break. Now it's on 1%.", "My Top 7 is just people who owe me money.", "Dial-up taught me patience. Wi-Fi took it back.", "I burned my friend a mix CD. It was the same song 14 times. We're not friends anymore. The song was great though."],
   u_dot: ["Sketch idea: a guy who changes his layout so often his page files a missing person report.", "We tried to film outside but the sun kept stealing scenes.", "Our budget is $12 and a borrowed tripod. Hollywood, call us."],
 };
 
@@ -80,7 +82,7 @@ export function buildSeed() {
     id: MASCOT_ID, handle: "addie", name: "Addie", kind: "mascot", pronouns: "it/its", city: "The Internet", region: "", country: "",
     headline: "Welcome!! I'm everyone's first add.", mood: "welcoming", moodFace: "🤗", onNow: true, views: 99999,
     status: "say hi to someone new today!", statusTs: now - 2 * H, joined: now - 900 * D, lastLogin: now,
-    aboutMe: "Hi! I'm Addie, the official greeter of thnx4add. I'm a little speech bubble who lives on the internet.\n\nI'm your first add so your page never feels empty. You can take me out of your Top 8 any time (I won't cry... much).",
+    aboutMe: "Hi! I'm Addie, the official greeter of thnx4add. I'm a little speech bubble who lives on the internet.\n\nI'm your first add so your page never feels empty. You can take me out of your Top 7 any time (I won't cry... much).",
     wantToMeet: "You! And everyone you know.",
     interests: { general: "meeting people, sparkles, saying thnx", music: "every Page Track on the site", movies: "anything with a happy ending", tv: "", books: "the dictionary (I love words)", heroes: "people who are nice online" },
     details: { relationship: "Friends with everyone", herefor: ["Friends", "Networking"], hometown: "A server somewhere", zodiac: "Gemini", occupation: "Professional greeter" },
@@ -145,12 +147,12 @@ export function buildSeed() {
   link("u_leo", "u_static");
   ids.forEach((id) => {
     const u = users[id];
-    u.top = friends[id].filter((x) => x !== MASCOT_ID).slice(0, 7);
+    u.top = friends[id].filter((x) => x !== MASCOT_ID).slice(0, TOP_COUNT - 1);
     u.top.push(MASCOT_ID);
   });
-  users[MASCOT_ID].top = ids.slice(0, 8);
+  users[MASCOT_ID].top = ids.slice(0, TOP_COUNT);
 
-  const lines = ["thnx 4 the add!!", "omg your new layout is SO cute", "hiii!! we should hang out soon", "call me later!!", "saw your pics, so jealous lol", "ur in my top 8 now don't make me regret it", "happy friday!!", "LOL that's so true", "miss you, come back to town!", "that show was AMAZING", "can you make me a layout??", "your page track is stuck in my head"];
+  const lines = ["thnx 4 the add!!", "omg your new layout is SO cute", "hiii!! we should hang out soon", "call me later!!", "saw your pics, so jealous lol", "ur in my top 7 now don't make me regret it", "happy friday!!", "LOL that's so true", "miss you, come back to town!", "that show was AMAZING", "can you make me a layout??", "your page track is stuck in my head"];
   const stickers = ["", "", "thnx", "friday", "", "hi", "", "miss", "", "rawr", "", ""];
   const comments = [];
   let n = 0;
@@ -164,7 +166,7 @@ export function buildSeed() {
   });
 
   const blasts = [
-    { id: "bl1", from: "u_jade", ts: now - 3 * H, subject: "100 QUESTIONS ABOUT ME!! repost!!", body: "1. Name: Jade\n2. Fav color: glitter (it counts)\n3. Last song you heard: the one on my page\n4. Pepsi or Coke: Dr Pepper\n5. Ever been in love: next question lol\n\nREPOST and tag ur Top 8!!" },
+    { id: "bl1", from: "u_jade", ts: now - 3 * H, subject: "100 QUESTIONS ABOUT ME!! repost!!", body: "1. Name: Jade\n2. Fav color: glitter (it counts)\n3. Last song you heard: the one on my page\n4. Pepsi or Coke: Dr Pepper\n5. Ever been in love: next question lol\n\nREPOST and tag ur Top 7!!" },
     { id: "bl2", from: "u_static", ts: now - 6 * H, subject: "SHOW THIS FRIDAY - The Basement", body: "All ages. $5 at the door. Bring earplugs and friends.\n\nNew song is up on our page, go play it!!" },
     { id: "bl3", from: MASCOT_ID, ts: now - 26 * H, subject: "Welcome to the thnx4add demo!", body: "This is a pretend version of the site with made-up people. Click around, change your layout, add friends, leave comments. Nothing you do here leaves your browser." },
     { id: "bl4", from: "u_priya", ts: now - 30 * H, subject: "free layouts!! take one", body: "Made 3 new layouts. Go to Layout > paste a layout code:\n\nT4A code coming in the comments of my page!" },
@@ -197,14 +199,14 @@ export function buildSeed() {
   ];
 
   const mail = [
-    { id: "ml_seed", from: MASCOT_ID, to: "*new*", ts: now, subject: "Welcome to thnx4add!", body: "Hey! I'm Addie.\n\nThings to try first:\n• Change your Layout (it's the best part)\n• Pick your Top 8\n• Leave a comment on someone's page\n• Post a Blast to all your friends\n\nThnx 4 the add!", read: false, delFrom: false, delTo: false },
+    { id: "ml_seed", from: MASCOT_ID, to: "*new*", ts: now, subject: "Welcome to thnx4add!", body: "Hey! I'm Addie.\n\nThings to try first:\n• Change your Layout (it's the best part)\n• Pick your Top 7\n• Leave a comment on someone's page\n• Post a Blast to all your friends\n\nThnx 4 the add!", read: false, delFrom: false, delTo: false },
   ];
 
   const videos = [];
   Object.values(users).filter((u) => u.kind === "band").forEach((b, i) => {
     b.band.songs.slice(0, 2).forEach((sg, k) => videos.push({ id: `vd_${b.id}_${k}`, by: b.id, kind: "gen", seed: sg.seed, style: ["bars", "rings", "waves", "stars"][(i + k) % 4], title: `${sg.name} (${k ? "live" : "official video"})`, ts: now - (i * 3 + k + 1) * D, views: 400 + ((i + 2) * (k + 5) * 911) % 9000 }));
   });
-  [["u_benny", "Open mic set (Tuesday)", "rings"], ["u_benny", "Pretzel stand stories", "bars"], ["u_dot", "Sketch: The Layout Intervention", "stars"], ["u_dot", "Sketch: Top 8 Court", "waves"], ["u_ava", "Paper Boats (short film)", "waves"], ["u_ava", "Festival trailer", "stars"], ["u_vhs", "Parking Lot Lines (skate edit)", "bars"], ["u_vhs", "Static Valentine music video", "rings"]].forEach(([by, title, style], k) => {
+  [["u_benny", "Open mic set (Tuesday)", "rings"], ["u_benny", "Pretzel stand stories", "bars"], ["u_dot", "Sketch: The Layout Intervention", "stars"], ["u_dot", "Sketch: Top 7 Court", "waves"], ["u_ava", "Paper Boats (short film)", "waves"], ["u_ava", "Festival trailer", "stars"], ["u_vhs", "Parking Lot Lines (skate edit)", "bars"], ["u_vhs", "Static Valentine music video", "rings"]].forEach(([by, title, style], k) => {
     if (users[by]) videos.push({ id: `vd_${by}_${k}`, by, kind: "gen", seed: by + title, style, title, ts: now - (k + 1) * 19 * H, views: 300 + k * 911 });
   });
   [["u_marcus", "Saturday skate sesh edit", "waves"], ["u_kira", "speedpaint: spooky cat", "stars"], ["u_priya", "making a layout in 60 seconds", "bars"], ["u_dev", "Thursday night radio set", "rings"], ["u_sam", "sunset hike timelapse", "waves"]].forEach(([by, title, style], k) => {

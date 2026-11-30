@@ -15,7 +15,7 @@ export const GRAPHICS = [
   { id: "g_bday", text: "Happy B-day!!", a: "#22c55e", b: "#d4ffe1", shape: "star", icon: "★" },
   { id: "g_morning", text: "Good Morning", a: "#ffb000", b: "#fff1c2", shape: "sun", icon: "☀" },
   { id: "g_night", text: "Good Night", a: "#5a5ad6", b: "#d8d8ff", shape: "moon", icon: "☾" },
-  { id: "g_top8", text: "ur in my Top 8", a: "#c6ff3d", b: "#f2ffd0", shape: "bubble", icon: "8" },
+  { id: "g_top8", text: "ur in my Top 7", a: "#c6ff3d", b: "#f2ffd0", shape: "bubble", icon: "7" },
   { id: "g_cb", text: "Comment back!", a: "#ff2e88", b: "#ffe0ef", shape: "banner", icon: "✎" },
   { id: "g_rawr", text: "RAWR!", a: "#39ffb0", b: "#d9fff0", shape: "star", icon: "✖" },
   { id: "g_bff", text: "BFF 4 ever", a: "#ff4fd8", b: "#ffe0f8", shape: "heart", icon: "♥" },

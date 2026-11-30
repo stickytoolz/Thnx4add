@@ -1,7 +1,7 @@
 // The demo's pretend database. Everything lives in this browser only (localStorage),
 // so nothing is sent anywhere. Swapping this file for a real database comes later.
 import { uid } from "./util.js";
-import { buildSeed, MUSIC_IDS } from "./seed.js";
+import { buildSeed, MUSIC_IDS, TOP_COUNT } from "./seed.js";
 
 const KEY = "t4a-demo-v1";
 let db = null;
@@ -20,6 +20,8 @@ function load() {
 
 /** Older saved demos: bring in pages and sections that were added to the site later. */
 function upgrade(d) {
+  // everyone's Top friends list is now a Top 7
+  Object.values(d.users || {}).forEach((u) => { u.topCount = TOP_COUNT; u.top = (u.top || []).slice(0, TOP_COUNT); });
   const missing = MUSIC_IDS.filter((id) => !d.users[id]);
   const fresh = buildSeed();
   const newLists = Object.keys(fresh).filter((k) => !(k in d));
