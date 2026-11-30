@@ -60,10 +60,11 @@ export function editPage(root) {
           <label class="check"><input type="checkbox" name="autoplay" ${m.autoplay ? "checked" : ""}> Play other people's Page Tracks when I visit (off by default)</label>`)}
       </div>
       <div>
-        ${box(band ? "About the band" : "About me", `
-          ${area(band ? "About the band" : "About me", "aboutMe", m.aboutMe, 6)}
-          ${band ? area("Members", "members", m.band.members, 3, 400) : area("Looking to meet", "wantToMeet", m.wantToMeet, 3, 600)}`)}
-        ${band ? box("Band info", `
+        ${box(band ? "About the music" : "About me", `
+          ${area(band ? "About you / the band" : "About me", "aboutMe", m.aboutMe, 6)}
+          ${band ? area("Members (who plays what)", "members", m.band.members, 3, 400) : area("Looking to meet", "wantToMeet", m.wantToMeet, 3, 600)}`)}
+        ${band ? box("Music info", `
+          <label>This page is for<select name="act">${[["band", "A band"], ["artist", "A solo artist"], ["dj", "A DJ"]].map(([k, l]) => `<option value="${k}" ${(m.band.act || "band") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           <div class="row2">${field("Genre", "genre", m.band.genre, 'maxlength="30"')}${select("Label", "label", m.band.label, ["Unsigned", "Indie", "Major", "Self-released"])}</div>
           <h3>Songs</h3><p class="tiny">Paste a link to each song (Spotify, Apple Music, YouTube, SoundCloud or a Bandcamp embed code). Leave a link blank to use one of our tunes. Visitors don't need an account to listen.</p>
           ${[0, 1, 2].map((i) => { const sg = m.band.songs[i] || {}; return `<div class="row2 song-edit"><input name="sn${i}" value="${esc(sg.name || "")}" placeholder="Song ${i + 1} name" aria-label="Song ${i + 1} name" maxlength="50"><input name="sl${i}" value="${esc(sg.link || sg.embed || "")}" placeholder="Song ${i + 1} link" aria-label="Song ${i + 1} link" spellcheck="false"></div>`; }).join("")}
@@ -167,6 +168,7 @@ export function editPage(root) {
     if (band) {
       m.band.members = v("members").slice(0, 400);
       m.band.genre = v("genre").slice(0, 30);
+      if (["band", "artist", "dj"].includes(v("act"))) m.band.act = v("act");
       m.band.label = v("label");
       const shows = [];
       m.band.shows.forEach((s, i) => {

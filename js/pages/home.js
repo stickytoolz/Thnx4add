@@ -25,7 +25,8 @@ export function homePage(root) {
     return next - today < 14 * 864e5;
   });
   const myEvents = d.events.filter((e) => e.invited.includes(m.id) && !e.going.includes(m.id) && !e.maybe.includes(m.id));
-  const featured = S.users().filter((u) => u.kind === "band")[new Date().getDate() % 4];
+  const acts = S.users().filter((u) => u.kind === "band");
+  const featured = acts[new Date().getDate() % acts.length];
 
   const alerts = [
     reqs.length && `<a href="#/requests">💌 ${reqs.length} new add request${reqs.length > 1 ? "s" : ""}!</a>`,
@@ -60,7 +61,7 @@ export function homePage(root) {
         ${box("Blasts from your friends", blasts.length ? `<ul class="blast-list">${blasts.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a><div class="tiny">from ${nameLink(u)} · ${ago(b.ts)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."), "", `<a class="btn btn-small" href="#/blasts?new=1">Post a Blast</a>`)}
         <div class="cols-2">
           ${box("Fresh Faces", `<div class="grid-people small">${fresh.map((u) => personCard(u, `<button class="btn btn-tiny" data-add="${u.id}">+ Add</button>`)).join("")}</div>`)}
-          ${featured ? box("Band of the Day", `<div class="feat">${pic(featured, "lg")}<div>${nameLink(featured)}<p class="tiny">${esc(featured.band.genre)} · ${esc(featured.city)}</p><p>${escLines(featured.headline)}</p><a class="btn btn-small" href="${link(featured)}">Go listen</a></div></div>`) : ""}
+          ${featured ? box("Music Pick of the Day", `<div class="feat">${pic(featured, "lg")}<div>${nameLink(featured)}<p class="tiny">${esc(featured.band.genre)} · ${esc(featured.city)}</p><p>${escLines(featured.headline)}</p><a class="btn btn-small" href="${link(featured)}">Go listen</a></div></div>`) : ""}
         </div>
       </div>
     </div>

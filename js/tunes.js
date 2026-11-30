@@ -6,7 +6,58 @@ let ctx = null;
 let timer = null;
 let playing = null;
 let fileAudio = null;
+let master = null;
+let analyser = null;
+let freqData = null;
+let startedAt = 0;
+let gainRef = 0.2;
 const listeners = new Set();
+
+/** Sets up the sound output once: everything goes through one analyser so the players can show live bars. */
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.7;
+    analyser.minDecibels = -88;
+    analyser.maxDecibels = -38;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    master.connect(analyser).connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+
+/** Live loudness for n bars (0..1), low notes on the left. Empty when nothing plays. */
+export function levels(n) {
+  const out = new Array(n).fill(0);
+  if (!playing || !analyser) return out;
+  analyser.getByteFrequencyData(freqData);
+  const bins = freqData.length;
+  for (let i = 0; i < n; i++) {
+    // spread bars across the useful part of the spectrum, more detail in the lows
+    const a = Math.floor(Math.pow(i / n, 1.6) * bins * 0.7);
+    const b = Math.max(a + 1, Math.floor(Math.pow((i + 1) / n, 1.6) * bins * 0.7));
+    let sum = 0;
+    for (let k = a; k < b; k++) sum += freqData[k];
+    out[i] = sum / (b - a) / 255;
+  }
+  // auto-level: bars use the full height whether a song is loud or quiet
+  const top = Math.max(...out);
+  gainRef = Math.max(top, gainRef * 0.97, 0.08);
+  return out.map((v) => Math.min(1, Math.pow(v / gainRef, 0.85) * (0.8 + 0.2 * Math.random())));
+}
+
+/** Seconds since the current song started. */
+export function elapsed() {
+  if (!playing) return 0;
+  if (fileAudio) return fileAudio.currentTime || 0;
+  return ctx ? Math.max(0, ctx.currentTime - startedAt) : 0;
+}
+
+export const nowPlaying = () => playing;
 
 const SCALES = {
   happy: [0, 2, 4, 7, 9, 12, 14, 16],
@@ -39,7 +90,7 @@ function note(t, m, len, type, vol) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(master);
   o.start(t);
   o.stop(t + len + 0.02);
 }
@@ -52,7 +103,7 @@ function noise(t, len, vol) {
   const g = ctx.createGain();
   g.gain.value = vol;
   s.buffer = buf;
-  s.connect(g).connect(ctx.destination);
+  s.connect(g).connect(master);
   s.start(t);
 }
 
@@ -87,6 +138,10 @@ export function playFile(key, src) {
   fileAudio = new Audio(src);
   fileAudio.loop = true;
   fileAudio.volume = 0.6;
+  try {
+    audio();
+    ctx.createMediaElementSource(fileAudio).connect(master);
+  } catch { /* bars just stay still */ }
   fileAudio.play().catch(() => {});
   playing = key;
   notify();
@@ -95,11 +150,11 @@ export function playFile(key, src) {
 /** Plays a generated track on a loop. */
 export function play(key, track) {
   stop();
-  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === "suspended") ctx.resume();
+  audio();
   const step = 60 / track.bpm / 2;
   let i = 0;
   let next = ctx.currentTime + 0.05;
+  startedAt = next;
   const vol = 0.06;
   const schedule = () => {
     while (next < ctx.currentTime + 0.25) {

@@ -51,7 +51,16 @@ const bands = [
   ["u_neon", "neonlullaby", "Neon Lullaby", "Synth Pop", "Indie", "Austin", "TX", "tour dates posted ✨", "Dreamy synth music made in a bedroom, played in a basement.", "Ivy — synths & vocals, Marco — drums"],
   ["u_dust", "dustbunnyband", "Dust Bunny", "Folk Punk", "Unsigned", "Portland", "OR", "acoustic set this weekend", "Banjos, yelling, and friendship.", "Arlo — banjo, Wren — accordion, Toby — washboard"],
   ["u_gloss", "lipglossriot", "Lip Gloss Riot", "Riot Pop", "Indie", "Los Angeles", "CA", "merch restock!!", "Loud, glittery and proud of it.", "Bea — vocals, Coco — guitar, Dani — drums"],
+  ["u_juno", "junojewel", "Juno Jewel", "R&B", "Self-released", "Atlanta", "GA", "new single out at midnight 🌙", "Singer-songwriter. I write love songs on a keyboard my aunt gave me.", "Juno — vocals & keys", "artist"],
+  ["u_milo", "milokidmusic", "Milo Kid", "Bedroom Pop", "Unsigned", "Minneapolis", "MN", "made this one at 3am", "One guy, one laptop, a lot of reverb.", "Milo — everything", "artist"],
+  ["u_djfizz", "djfizzpop", "DJ Fizz Pop", "Electro", "Indie", "Miami", "FL", "Friday mix is UP. turn it up", "Party mixes, mashups and loud sneakers. Book me for your thing.", "Fizz — decks", "dj"],
+  ["u_djvelvet", "djvelvetnight", "DJ Velvet Night", "House", "Unsigned", "Chicago", "IL", "late night set tonight", "Deep house for the 2am crowd. Slow builds, big drops.", "Velvet — decks & samples", "dj"],
 ];
+
+const DJ_MIXES = ["Friday Night Mix Vol. 3", "Mall Food Court Mashup", "Sneaker Squeak Remix", "2AM Bus Ride Mix", "Velvet Rope (Extended)", "Glow Stick Diaries"];
+
+/** Ids of music pages, so older saved demos can pick up ones added later. */
+export const MUSIC_IDS = ["u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet"];
 
 export function buildSeed() {
   const now = Date.now();
@@ -85,19 +94,20 @@ export function buildSeed() {
       theme: { ...PRESETS[preset], preset },
     });
   });
-  bands.forEach(([id, handle, name, genre, label, city, region, headline, about, members], i) => {
+  bands.forEach(([id, handle, name, genre, label, city, region, headline, about, members, act = "band"], i) => {
+    const preset = ["rave", "midnight", "skate", "glitter", "bubblegum", "ocean", "rave", "midnight"][i];
     users[id] = blankUser({
       id, handle, name, kind: "band", city, region, headline, aboutMe: about, mood: "rockin", moodFace: "🎸", onNow: i === 0,
-      views: 2000 + i * 3333, joined: now - (200 + i * 40) * D, lastLogin: now - i * 5 * H,
+      views: 2000 + i * 3333, joined: now - (200 + i * 40 - (i > 3 ? 150 : 0)) * D, lastLogin: now - i * 5 * H,
       status: headline, statusTs: now - (i + 2) * 5 * H,
-      theme: { ...PRESETS[["rave", "midnight", "skate", "glitter"][i]], preset: ["rave", "midnight", "skate", "glitter"][i] },
+      theme: { ...PRESETS[preset], preset },
       band: {
-        genre, label, members,
-        songs: [0, 1, 2].map((k) => ({ name: TRACK_NAMES[(i * 3 + k + 3) % TRACK_NAMES.length], seed: handle + k, plays: 900 + ((i + 1) * (k + 3) * 1373) % 20000 })),
+        act, genre, label, members,
+        songs: [0, 1, 2].map((k) => ({ name: act === "dj" ? DJ_MIXES[(i * 3 + k) % DJ_MIXES.length] : TRACK_NAMES[(i * 3 + k + 3) % TRACK_NAMES.length], seed: handle + k, plays: 900 + ((i + 1) * (k + 3) * 1373) % 20000 })),
         playsToday: 40 + i * 31,
         shows: [3, 10, 24].map((dd, k) => ({ date: now + (dd + i) * D, venue: ["The Basement", "Rec Center", "Lucky's", "The Warehouse"][(i + k) % 4], city: ["Nashville, TN", "Austin, TX", "Portland, OR", "Los Angeles, CA", "Atlanta, GA"][(i + k) % 5] })),
       },
-      track: { seed: handle + "0", name: TRACK_NAMES[(i * 3 + 3) % TRACK_NAMES.length], by: name, file: "" },
+      track: { seed: handle + "0", name: act === "dj" ? DJ_MIXES[(i * 3) % DJ_MIXES.length] : TRACK_NAMES[(i * 3 + 3) % TRACK_NAMES.length], by: name, file: "" },
     });
   });
 

@@ -1,7 +1,7 @@
 // The demo's pretend database. Everything lives in this browser only (localStorage),
 // so nothing is sent anywhere. Swapping this file for a real database comes later.
 import { uid } from "./util.js";
-import { buildSeed } from "./seed.js";
+import { buildSeed, MUSIC_IDS } from "./seed.js";
 
 const KEY = "t4a-demo-v1";
 let db = null;
@@ -11,11 +11,28 @@ const subs = new Set();
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return upgrade(JSON.parse(raw));
   } catch {
     memoryOnly = true;
   }
   return buildSeed();
+}
+
+/** Older saved demos: bring in music pages that were added to the site later. */
+function upgrade(d) {
+  const missing = MUSIC_IDS.filter((id) => !d.users[id]);
+  if (!missing.length) return d;
+  const fresh = buildSeed();
+  for (const id of missing) {
+    d.users[id] = fresh.users[id];
+    const fr = (fresh.friends[id] || []).filter((f) => d.users[f]);
+    d.friends[id] = fr;
+    fr.forEach((f) => { d.friends[f] = [...new Set([...(d.friends[f] || []), id])]; });
+    d.users[id].top = d.users[id].top.filter((f) => d.users[f]);
+    d.comments.push(...fresh.comments.filter((c) => c.on === id && d.users[c.from]));
+    d.photos.push(...fresh.photos.filter((p) => p.by === id));
+  }
+  return d;
 }
 
 export function data() {

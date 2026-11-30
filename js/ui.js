@@ -1,8 +1,9 @@
 // Shared building blocks used across pages.
-import { esc, safeImg, ago } from "./util.js";
+import { esc, safeImg, ago, toast, num } from "./util.js";
 import { avatar, badge, photo } from "./art.js";
 import * as S from "./store.js";
 import * as T from "./tunes.js";
+import { watchScreens } from "./lcd.js";
 
 export function picOf(u) {
   if (!u) return avatar("nobody");
@@ -36,7 +37,7 @@ export function pic(u, size = "md", withLink = true) {
 
 export function nameLink(u) {
   if (!u) return `<span class="muted">someone</span>`;
-  return `<a href="${link(u)}" class="name-link">${esc(u.name)}</a>${u.kind === "band" ? ' <span class="tag tag-band">band</span>' : ""}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}`;
+  return `<a href="${link(u)}" class="name-link">${esc(u.name)}</a>${u.kind === "band" ? ` <span class="tag tag-band">${ACTS[actOf(u)].tag}</span>` : ""}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}`;
 }
 
 export function onNowBadge(u) {
@@ -50,21 +51,113 @@ export function personCard(u, extra = "") {
   return `<div class="person">${pic(u, "md")}<div class="person-name">${nameLink(u)}</div>${extra}</div>`;
 }
 
+/** Music pages can be a band, a solo artist or a DJ. */
+export const ACTS = {
+  band: { tag: "band", one: "Band", many: "Bands", songs: "Songs", about: "About the band", members: "Members" },
+  artist: { tag: "artist", one: "Artist", many: "Artists", songs: "Songs", about: "About the artist", members: "Who plays" },
+  dj: { tag: "DJ", one: "DJ", many: "DJs", songs: "Mixes", about: "About the DJ", members: "Behind the decks" },
+};
+export const actOf = (u) => (u?.band && ACTS[u.band.act] ? u.band.act : "band");
+
+/** The "+add to my page+" and "+go to page+" buttons on a song. */
+export function songChips(owner, song, withPage = true) {
+  const m = S.me();
+  const mine = m?.track && !m.track.embed && !m.track.file && m.track.seed === song.seed;
+  return `${m && m.id !== owner.id ? (mine ? `<span class="p-chip done">on my page</span>` : `<button class="p-chip" data-act="addsong" data-owner="${esc(owner.id)}" data-seed="${esc(song.seed)}" data-name="${esc(song.name)}">add to my page</button>`) : ""}${withPage ? `<a class="p-chip" href="${link(owner)}">view page</a>` : ""}`;
+}
+
+/** How long a made-up song is, in seconds (1:30 to 3:20), so the time bar has an end. */
+export const songLength = (seed) => 90 + ([...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 110);
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** The big player on music pages: cover, back/play/skip, a time bar, and the full track list. */
+export function bigPlayer(owner, label = "") {
+  const songs = owner.band.songs.map((s, i) => ({ s, i })).filter((x) => !x.s.embed);
+  if (!songs.length) return "";
+  const first = songs[0];
+  const total = owner.band.songs.reduce((a, s) => a + (s.plays || 0), 0);
+  const word = actOf(owner) === "dj" ? "mix" : "song";
+  const playingKey = songs.map((x) => trackKey(owner, x.i)).find((k) => T.isPlaying(k));
+  const cur = playingKey ? songs.find((x) => trackKey(owner, x.i) === playingKey) : first;
+  const playing = !!playingKey;
+  return `<div class="player bp ${playing ? "is-playing" : ""}" data-track-key="${esc(trackKey(owner, cur.i))}" data-user="${esc(owner.id)}" data-seed="${esc(cur.s.seed)}" data-dur="${songLength(cur.s.seed)}" data-file="">
+    <div class="bp-top">
+      <img class="bp-art" src="${picOf(owner)}" alt="">
+      <div class="bp-main">
+        <div class="bp-row">
+          <div class="bp-controls">
+            <button class="bp-skip" data-act="prev" aria-label="Previous ${word}">⏮</button>
+            <button class="play-btn" data-act="play" aria-label="${playing ? "Pause" : "Play"}">${playing ? "❚❚" : "▶"}</button>
+            <button class="bp-skip" data-act="next" aria-label="Next ${word}">⏭</button>
+          </div>
+          <span class="player-label">${esc(label || `${ACTS[actOf(owner)].one} player`)}</span>
+        </div>
+        <div class="lcd"><canvas class="lcd-screen" data-title="${esc(cur.s.name)}" data-by="${esc(owner.name)}" aria-hidden="true"></canvas></div>
+        <div class="bp-time"><span class="bp-cur">00:00</span><div class="bp-bar"><i></i></div><span class="bp-dur">${mmss(songLength(cur.s.seed))}</span></div>
+      </div>
+    </div>
+    <ol class="bp-list">${songs.map(({ s, i }) => `<li class="${i === cur.i ? "on" : ""}" data-i="${i}"><button class="bp-pick" data-i="${i}" data-seed="${esc(s.seed)}" data-name="${esc(s.name)}"><span class="bp-name">${esc(s.name)}</span><span class="bp-by">by ${esc(owner.name)}</span></button><span class="bp-plays">${num(s.plays || 0)} plays</span><span class="bp-chips">${songChips(owner, s, false)}</span></li>`).join("")}</ol>
+    <div class="bp-foot"><span>Plays today: <b>${num(owner.band.playsToday)}</b></span><span>Total plays: <b>${num(total)}</b></span></div>
+  </div>`;
+}
+
+function wireBigPlayers(root) {
+  root.querySelectorAll(".player.bp").forEach((bp) => {
+    const items = [...bp.querySelectorAll(".bp-pick")];
+    const select = (btn, autoplay) => {
+      const owner = S.user(bp.dataset.user);
+      const i = Number(btn.dataset.i);
+      bp.dataset.trackKey = trackKey(owner, i);
+      bp.dataset.seed = btn.dataset.seed;
+      bp.dataset.dur = songLength(btn.dataset.seed);
+      const cv = bp.querySelector(".lcd-screen");
+      cv.dataset.title = btn.dataset.name;
+      bp.querySelector(".bp-dur").textContent = mmss(Number(bp.dataset.dur));
+      bp.querySelector(".bp-cur").textContent = "00:00";
+      bp.querySelector(".bp-bar i").style.width = "0%";
+      bp.querySelectorAll(".bp-list li").forEach((li) => li.classList.toggle("on", li.dataset.i === btn.dataset.i));
+      if (autoplay) bp.querySelector("[data-act=play]").click();
+      else T.stop();
+    };
+    const step = (d) => {
+      const at = items.findIndex((b) => trackKey(S.user(bp.dataset.user), Number(b.dataset.i)) === bp.dataset.trackKey);
+      select(items[(at + d + items.length) % items.length], true);
+    };
+    items.forEach((b) => b.addEventListener("click", () => select(b, true)));
+    bp.querySelector("[data-act=prev]").addEventListener("click", () => step(-1));
+    bp.querySelector("[data-act=next]").addEventListener("click", () => step(1));
+  });
+}
+
 export function trackKey(u, i = 0) {
   return `${u.id}:${i}`;
 }
 
-/** The little music player that sits on a page. */
-export function player(u, track, key, label = "Page Track") {
+/** The music player: a play button, a glowing dot screen that scrolls the song name, and live bars.
+ *  `side` is optional extra buttons shown on the right (like "add to my page"). */
+export function player(u, track, key, label = "Page Track", side = "") {
   const playing = T.isPlaying(key);
+  const title = track.name || "Untitled";
+  const by = track.by || u.name;
   return `<div class="player ${playing ? "is-playing" : ""}" data-track-key="${esc(key)}" data-user="${esc(u.id)}" data-seed="${esc(track.seed || "")}" data-file="${track.file ? "1" : ""}">
-    <button class="play-btn" data-act="play" aria-label="${playing ? "Pause" : "Play"}">${playing ? "❚❚" : "▶"}</button>
-    <div class="player-info"><div class="player-label">${esc(label)}</div><div class="player-song">${esc(track.name || "Untitled")}</div><div class="player-by">${esc(track.by || u.name)}</div></div>
-    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <button class="play-btn" data-act="play" aria-label="${playing ? "Pause" : "Play"} ${esc(title)}">${playing ? "❚❚" : "▶"}</button>
+    <div class="lcd"><canvas class="lcd-screen" data-title="${esc(title)}" data-by="${esc(by)}" aria-hidden="true"></canvas><span class="sr-only">${esc(label)}: ${esc(title)} by ${esc(by)}</span></div>
+    <div class="player-side"><span class="player-label">${esc(label)}</span>${side}</div>
   </div>`;
 }
 
 export function wirePlayers(root, onPlay) {
+  watchScreens(root);
+  wireBigPlayers(root);
+  root.querySelectorAll("[data-act=addsong]").forEach((b) => b.addEventListener("click", () => {
+    const m = S.me();
+    const owner = S.user(b.dataset.owner);
+    if (!m || !owner) return;
+    m.track = { seed: b.dataset.seed, name: b.dataset.name, by: owner.name, from: owner.id, file: "" };
+    S.save();
+    toast(`"${b.dataset.name}" is now your Page Track!`);
+    b.outerHTML = `<span class="p-chip done">on my page</span>`;
+  }));
   root.querySelectorAll(".player [data-act=play]").forEach((b) => {
     b.addEventListener("click", () => {
       const box = b.closest(".player");

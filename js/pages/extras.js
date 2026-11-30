@@ -1,4 +1,4 @@
-// Browse, Music, Groups, Events, Pics and the About page.
+// Browse, Groups, Events, Pics and the About page.
 import { esc, escLines, ago, ageFrom, num, fmtDate, fmtDateTime, toast, uid, shrinkImage } from "../util.js";
 import * as S from "../store.js";
 import { box, pic, nameLink, personCard, needSignIn, empty, link, player, wirePlayers, trackKey, photoSrc, onNowBadge } from "../ui.js";
@@ -28,7 +28,7 @@ export function browsePage(root, _p, query) {
     <div class="browse-grid">
       ${box("Filter", `<form class="form" id="bf">
         <label>Search<input name="q" value="${esc(q)}" placeholder="name, interest, city…"></label>
-        <label>Show<select name="kind"><option value="all">Everyone</option><option value="person" ${kind === "person" ? "selected" : ""}>People</option><option value="band" ${kind === "band" ? "selected" : ""}>Bands</option></select></label>
+        <label>Show<select name="kind"><option value="all">Everyone</option><option value="person" ${kind === "person" ? "selected" : ""}>People</option><option value="band" ${kind === "band" ? "selected" : ""}>Music pages</option></select></label>
         <label>City or state<input name="place" value="${esc(place)}"></label>
         <div class="row2"><label>Age from<input type="number" name="min" min="13" max="99" value="${min}"></label><label>to<input type="number" name="max" min="13" max="99" value="${max}"></label></div>
         <label class="check"><input type="checkbox" name="on" value="1" ${on ? "checked" : ""}> On now</label>
@@ -42,25 +42,6 @@ export function browsePage(root, _p, query) {
     const params = new URLSearchParams(new FormData(e.target));
     go("/browse?" + params.toString());
   });
-}
-
-// ---------- music ----------
-export function musicPage(root, _p, query) {
-  const genre = query.get("g") || "";
-  const bands = S.users().filter((u) => u.kind === "band");
-  const genres = [...new Set(bands.map((b) => b.band.genre).filter(Boolean))];
-  const list = bands.filter((b) => !genre || b.band.genre === genre).sort((a, b) => b.band.playsToday - a.band.playsToday);
-  const shows = bands.flatMap((b) => b.band.shows.map((s) => ({ ...s, b }))).filter((s) => s.date > Date.now()).sort((a, b) => a.date - b.date).slice(0, 8);
-  root.innerHTML = `<div class="page">
-    <h1 class="page-title">Music</h1>
-    <p class="lead">Bands and artists on thnx4add. Every song in this demo is an original tune made by the site.</p>
-    <div class="subtabs"><a href="#/music" class="${!genre ? "on" : ""}">All</a>${genres.map((g) => `<a href="#/music?g=${encodeURIComponent(g)}" class="${g === genre ? "on" : ""}">${esc(g)}</a>`).join("")}</div>
-    <div class="cols-2 wide-left">
-      ${box("Top bands today", `<ol class="chart">${list.map((b) => `<li>${pic(b, "md")}<div class="grow">${nameLink(b)} <span class="tag tag-label">${esc(b.band.label)}</span><div class="tiny">${esc(b.band.genre)} · ${esc(b.city)}, ${esc(b.region)} · ${num(b.band.playsToday)} plays today</div>
-        ${player(b, { seed: b.band.songs[0].seed, name: b.band.songs[0].name, by: b.name }, trackKey(b, 0), "Top song")}</div></li>`).join("") || empty("No bands yet.")}</ol>`)}
-      ${box("Upcoming shows", shows.length ? `<table class="shows">${shows.map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td>${nameLink(s.b)}<br><span class="tiny">${esc(s.venue)} · ${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows."))}
-    </div></div>`;
-  wirePlayers(root, (b) => { if (b?.band) { b.band.playsToday++; S.save(); } });
 }
 
 // ---------- groups ----------

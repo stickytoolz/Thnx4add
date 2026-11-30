@@ -11,7 +11,8 @@ import { homePage } from "./pages/home.js";
 import { profilePage, commentsPage } from "./pages/profile.js";
 import { editPage, layoutPage, topPage, settingsPage } from "./pages/edit.js";
 import { friendsPage, requestsPage, mailPage, blastsPage, blogPage, postPage } from "./pages/social.js";
-import { browsePage, musicPage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
+import { musicPage } from "./pages/music.js";
+import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
 
 const main = () => document.getElementById("main");
 
@@ -148,13 +149,15 @@ function landingPage(root) {
 }
 
 // ---------- sign up / sign in ----------
-function signUpPage(root) {
+function signUpPage(root, _p, query) {
+  const music = query?.get("kind") === "band";
   root.innerHTML = `<div class="page narrow">${box("Make your page", `
     <form class="form" id="su" novalidate>
       <fieldset class="seg"><legend>This page is for</legend>
-        <label><input type="radio" name="kind" value="person" checked> Me</label>
-        <label><input type="radio" name="kind" value="band"> My band / music</label>
+        <label><input type="radio" name="kind" value="person" ${music ? "" : "checked"}> Me</label>
+        <label><input type="radio" name="kind" value="band" ${music ? "checked" : ""}> A music page</label>
       </fieldset>
+      <label class="act-pick">What kind of music page?<select name="act"><option value="band">A band</option><option value="artist">A solo artist / singer / rapper</option><option value="dj">A DJ</option></select></label>
       <label>Display name<input name="name" maxlength="40" required autocomplete="nickname"></label>
       <label>Page address <span class="hint">letters, numbers, dots and underscores</span>
         <div class="addr"><span>thnx4add.com/</span><input name="handle" maxlength="24" required autocapitalize="off" spellcheck="false"></div></label>
@@ -171,6 +174,10 @@ function signUpPage(root) {
     </form>`)}</div>`;
   const f = $("#su", root);
   const err = $(".form-err", f);
+  const actPick = $(".act-pick", f);
+  const showAct = () => (actPick.hidden = f.kind.value !== "band");
+  f.querySelectorAll("input[name=kind]").forEach((r) => r.addEventListener("change", showAct));
+  showAct();
   f.name.addEventListener("input", () => {
     if (!f.handle.dataset.touched) f.handle.value = f.name.value.toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 24);
   });
@@ -192,9 +199,9 @@ function signUpPage(root) {
     const u = blankUser({
       id: uid("u_"), handle, name, kind, email: f.email.value.trim(), pw: await S.hashPw(f.pw.value),
       birthday: f.birthday.value, city: f.city.value.trim(), joined: Date.now(), lastLogin: Date.now(),
-      headline: kind === "band" ? "new band, who dis" : "new here!! add me", mood: "excited", moodFace: "🤩",
+      headline: kind === "band" ? (f.act.value === "dj" ? "first mix up soon" : f.act.value === "artist" ? "new music coming!!" : "new band, who dis") : "new here!! add me", mood: "excited", moodFace: "🤩",
       theme: { ...PRESETS.bubblegum, preset: "bubblegum" },
-      band: kind === "band" ? { genre: "", label: "Unsigned", members: "", songs: [{ name: "Demo Song", seed: handle + "0", plays: 0 }], playsToday: 0, shows: [] } : null,
+      band: kind === "band" ? { act: ["band", "artist", "dj"].includes(f.act.value) ? f.act.value : "band", genre: "", label: "Unsigned", members: "", songs: [{ name: f.act.value === "dj" ? "Demo Mix" : "Demo Song", seed: handle + "0", plays: 0 }], playsToday: 0, shows: [] } : null,
     });
     const d = S.data();
     d.users[u.id] = u;

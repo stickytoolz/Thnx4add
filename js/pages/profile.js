@@ -6,7 +6,7 @@ import * as T from "../tunes.js";
 import { applyTheme, cleanTheme } from "../themes.js";
 import { applyCustomCode, sceneHtml } from "../customcode.js";
 import { embedHtml } from "../musiclinks.js";
-import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc } from "../ui.js";
+import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc, ACTS, actOf, songChips, bigPlayer } from "../ui.js";
 import { render, go, pretendReply } from "../app.js";
 
 const viewed = new Set();
@@ -115,6 +115,7 @@ export function profilePage(root, [handle]) {
   const groups = S.data().groups.filter((g) => g.members.includes(u.id));
   const isFav = m?.favorites?.includes(u.id);
   const band = u.kind === "band" ? u.band : null;
+  const actInfo = band ? ACTS[actOf(u)] : null;
   const h = encodeURIComponent(u.handle);
 
   const banner = `<section class="banner">
@@ -122,7 +123,7 @@ export function profilePage(root, [handle]) {
     <div class="banner-text">
       <h1 class="p-name">${esc(u.name)}${u.kind === "mascot" ? ' <span class="tag tag-mascot">mascot</span>' : ""}</h1>
       ${u.headline ? `<p class="p-headline">“${esc(u.headline)}”</p>` : ""}
-      <p class="p-basics">${basicsLine(u)}${band ? ` · ${esc(band.genre || "Music")} · <span class="tag tag-label">${esc(band.label)}</span>` : ""}</p>
+      <p class="p-basics">${basicsLine(u)}${band ? ` · <span class="tag tag-band">${actInfo.tag}</span> ${esc(band.genre || "Music")} · <span class="tag tag-label">${esc(band.label)}</span>` : ""}</p>
       <p class="p-mood">${esc(u.moodFace)} Mood: <b>${esc(u.mood || "—")}</b> ${onNowBadge(u)}</p>
       ${u.status ? `<p class="p-status">💬 <b>${esc(u.status)}</b> <span class="tiny">${ago(u.statusTs)}</span></p>` : ""}
       <div class="hmu" aria-label="Hit me up">
@@ -135,9 +136,10 @@ export function profilePage(root, [handle]) {
     </div>
   </section>`;
 
+  const pageTrackFrom = u.track?.from ? S.user(u.track.from) : null;
   const tracks = band
-    ? `<section class="box band-player"><header class="box-head"><h2>Songs</h2><span class="tiny">Plays today: <b>${num(band.playsToday)}</b></span></header><div class="box-body">${band.songs.map((s, i) => s.embed ? embedHtml(s, s.name || `Track ${i + 1}`) : `<div class="song-row">${player(u, { seed: s.seed, name: s.name, by: u.name }, trackKey(u, i), `Track ${i + 1}`)}<span class="plays">${num(s.plays)} plays</span></div>`).join("")}</div></section>`
-    : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track") : "";
+    ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2></header><div class="box-body">${bigPlayer(u)}${band.songs.filter((s) => s.embed).map((s, i) => embedHtml(s, s.name || `Track ${i + 1}`)).join("")}</div></section>`
+    : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track", pageTrackFrom ? songChips(pageTrackFrom, u.track) : "") : "";
 
   const side = `
     ${box("The Basics", `<table class="kv"><tr><th>Joined</th><td>${fmtDate(u.joined)}</td></tr><tr><th>Last seen</th><td>${u.onNow || isMe ? "Right now" : ago(u.lastLogin)}</td></tr><tr><th>Page views</th><td>${num(u.views)}</td></tr><tr><th>Friends</th><td>${num(friends.length)}</td></tr></table>
@@ -151,8 +153,8 @@ export function profilePage(root, [handle]) {
   const mainCol = locked
     ? box("This page is private", `<p>${esc(u.name)} only shows their full page to friends. Send an add to see more!</p>`)
     : `
-    ${box(band ? "About the band" : `About ${esc(u.name)}`, `<div class="blurb">${escLines(u.aboutMe) || empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>
-      ${band ? `<h3>Members</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3><div class="blurb">${escLines(u.wantToMeet) || empty("Anyone!")}</div>`}`)}
+    ${box(band ? actInfo.about : `About ${esc(u.name)}`, `<div class="blurb">${escLines(u.aboutMe) || empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>
+      ${band ? `<h3>${actInfo.members}</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3><div class="blurb">${escLines(u.wantToMeet) || empty("Anyone!")}</div>`}`)}
     ${band ? box("Upcoming Shows", band.shows.length ? `<table class="shows">${band.shows.sort((a, b) => a.date - b.date).map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td><b>${esc(s.venue)}</b><br><span class="tiny">${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows booked yet.")) : ""}
     ${box(`${esc(u.name)}'s Top ${u.topCount}`, top.length ? `<div class="grid-people top-grid">${top.map((f) => personCard(f)).join("")}</div>` : empty(isMe ? `<a href="#/top">Pick your Top ${u.topCount}</a>` : "No one picked yet."), "", `<span class="tiny">${esc(u.name)} has <a href="#/u/${h}/friends"><b>${num(friends.length)}</b> friends</a>${isMe ? ` · <a href="#/top">edit</a>` : ""}</span>`)}
     ${posts[0] ? box("Latest blog post", `<a href="#/post/${posts[0].id}" class="blog-title">${esc(posts[0].title)}</a> <span class="tiny">${ago(posts[0].ts)}</span><p>${escLines(posts[0].body.slice(0, 220))}${posts[0].body.length > 220 ? "…" : ""}</p><a href="#/u/${h}/blog" class="tiny">See all posts</a>`) : ""}
@@ -165,9 +167,11 @@ export function profilePage(root, [handle]) {
   root.innerHTML = `<div class="profile">${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
 
   extras(root, u);
-  wirePlayers(root, (owner) => {
+  wirePlayers(root, (owner, key) => {
     if (owner?.band) {
       owner.band.playsToday++;
+      const s = owner.band.songs[Number(key.split(":")[1])];
+      if (s) s.plays = (s.plays || 0) + 1;
       S.save();
     }
   });
