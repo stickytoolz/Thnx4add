@@ -152,7 +152,11 @@ export function profilePage(root, [handle]) {
   </section>`;
 
   const pageTrackFrom = u.track?.from ? S.user(u.track.from) : null;
-  const tracks = band
+  const showbiz = band && ["comedian", "filmmaker"].includes(actOf(u));
+  const tracks = showbiz
+    ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2><a class="tiny" href="#/videos?by=${h}">See all</a></header><div class="box-body">${vids.length ? `<div class="vid-grid">${vids.slice(0, 3).map((v) => videoCard(v, { withBy: false })).join("")}</div>` : empty("Nothing posted yet.")}
+      ${band.jokes?.length ? `<h3>Jokes</h3><ul class="jokes">${band.jokes.map((j) => `<li>${esc(j)}</li>`).join("")}</ul>` : ""}</div></section>`
+    : band
     ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2></header><div class="box-body">${bigPlayer(u)}${band.songs.filter((s) => s.embed).map((s, i) => embedHtml(s, s.name || `Track ${i + 1}`)).join("")}</div></section>`
     : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track", pageTrackFrom ? songChips(pageTrackFrom, u.track) : "") : "";
 
@@ -172,10 +176,10 @@ export function profilePage(root, [handle]) {
     : `
     ${box(band ? actInfo.about : `About ${esc(u.name)}`, `${u.aboutMe ? `<div class="blurb about-code" data-code="aboutMe"></div>` : `<div class="blurb">${empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>`}
       ${band ? `<h3>${actInfo.members}</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3>${u.wantToMeet ? `<div class="blurb about-code" data-code="wantToMeet"></div>` : `<div class="blurb">${empty("Anyone!")}</div>`}`}`)}
-    ${band ? box("Upcoming Shows", band.shows.length ? `<table class="shows">${band.shows.sort((a, b) => a.date - b.date).map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td><b>${esc(s.venue)}</b><br><span class="tiny">${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows booked yet.")) : ""}
+    ${band ? box(actOf(u) === "filmmaker" ? "Screenings" : "Upcoming Shows", band.shows.length ? `<table class="shows">${band.shows.sort((a, b) => a.date - b.date).map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td><b>${esc(s.venue)}</b><br><span class="tiny">${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows booked yet.")) : ""}
     ${box(`${esc(u.name)}'s Top ${u.topCount}`, top.length ? `<div class="grid-people top-grid">${top.map((f) => personCard(f)).join("")}</div>` : empty(isMe ? `<a href="#/top">Pick your Top ${u.topCount}</a>` : "No one picked yet."), "", `<span class="tiny">${esc(u.name)} has <a href="#/u/${h}/friends"><b>${num(friends.length)}</b> friends</a>${isMe ? ` · <a href="#/top">edit</a>` : ""}</span>`)}
     ${posts[0] ? box("Latest blog post", `<a href="#/post/${posts[0].id}" class="blog-title">${esc(posts[0].title)}</a> <span class="tiny">${ago(posts[0].ts)}</span><p>${escLines(posts[0].body.slice(0, 220))}${posts[0].body.length > 220 ? "…" : ""}</p><a href="#/u/${h}/blog" class="tiny">See all posts</a>`) : ""}
-    ${vids.length || isMe ? box("Videos", vids.length ? `<div class="vid-grid">${vids.slice(0, 2).map((v) => videoCard(v, { withBy: false })).join("")}</div>` : empty("No videos yet."), "", `<a class="tiny" href="#/videos?by=${h}">${isMe ? "Add / see all" : `See all (${vids.length})`}</a>`) : ""}
+    ${!showbiz && (vids.length || isMe) ? box("Videos", vids.length ? `<div class="vid-grid">${vids.slice(0, 2).map((v) => videoCard(v, { withBy: false })).join("")}</div>` : empty("No videos yet."), "", `<a class="tiny" href="#/videos?by=${h}">${isMe ? "Add / see all" : `See all (${vids.length})`}</a>`) : ""}
     ${pics.length ? box("Pics", `<div class="pic-strip">${pics.slice(0, 5).map((p) => `<a href="#/u/${h}/pics"><img src="${photoSrc(p)}" alt="${esc(p.caption)}" loading="lazy"></a>`).join("")}</div>`) : ""}
     ${box("Comment Wall", `
       <p class="tiny">Showing ${shown.length} of ${num(comments.length)} comments · <a href="#/u/${h}/comments">See all</a></p>

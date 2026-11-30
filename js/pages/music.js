@@ -1,7 +1,7 @@
 // The Music section: bands, solo artists and DJs, a song chart, and shows.
 import { esc, escLines, num, fmtDate } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, empty, link, player, wirePlayers, trackKey, ACTS, actOf, songChips, bigPlayer } from "../ui.js";
+import { box, pic, nameLink, personCard, empty, link, player, wirePlayers, trackKey, ACTS, actOf, songChips, bigPlayer, MUSIC_ACTS, isMusic } from "../ui.js";
 
 const countPlay = (owner, key) => {
   if (!owner?.band) return;
@@ -12,12 +12,12 @@ const countPlay = (owner, key) => {
 };
 
 export function musicPage(root, _p, query) {
-  const type = ACTS[query.get("t")] ? query.get("t") : "";
+  const type = MUSIC_ACTS.includes(query.get("t")) ? query.get("t") : "";
   const genre = query.get("g") || "";
   const q = (query.get("q") || "").trim().toLowerCase();
   const m = S.me();
 
-  const all = S.users().filter((u) => u.kind === "band");
+  const all = S.users().filter(isMusic);
   const ofType = all.filter((u) => !type || actOf(u) === type);
   const genres = [...new Set(ofType.map((b) => b.band.genre).filter(Boolean))].sort();
   const acts = ofType.filter((b) => (!genre || b.band.genre === genre) && (!q || [b.name, b.handle, b.band.genre, b.city, b.headline].join(" ").toLowerCase().includes(q)));
@@ -57,7 +57,7 @@ export function musicPage(root, _p, query) {
     </section>
     <nav class="subtabs act-tabs" aria-label="Kind of music page">
       <a href="${href("", "")}" class="${!type ? "on" : ""}">All</a>
-      ${Object.entries(ACTS).map(([k, a]) => `<a href="${href(k, "")}" class="${type === k ? "on" : ""}">${a.many}</a>`).join("")}
+      ${Object.entries(ACTS).filter(([k]) => MUSIC_ACTS.includes(k)).map(([k, a]) => `<a href="${href(k, "")}" class="${type === k ? "on" : ""}">${a.many}</a>`).join("")}
     </nav>
     ${genres.length > 1 ? `<nav class="subtabs genre-tabs" aria-label="Genre"><a href="${href(type, "")}" class="${!genre ? "on" : ""}">Every genre</a>${genres.map((g) => `<a href="${href(type, g)}" class="${g === genre ? "on" : ""}">${esc(g)}</a>`).join("")}</nav>` : ""}
     ${q ? `<p class="tiny">Showing music matching “${esc(q)}” · <a href="${href(type, genre)}">clear</a></p>` : ""}

@@ -12,3 +12,12 @@ See LEGAL-NOTES.md for how it stays original.
 
 ## aLt CaPs
 `js/altcaps.js` adds an "aLt CaPs" checkbox under every typing box (not passwords, emails, page addresses, links, codes or search). Ticked, it turns text into alternating caps as you type.
+
+## Community & era features
+- Sideways phones get the desktop layout (`js/era.js` widens the viewport); Classic mode (footer/settings) makes pages dense, 2006-style.
+- Blinking "Online Now!", daily horoscope, joke "who viewed me" box on Home.
+- Glitter picture comments (`js/glitter.js`, animated SVG made by code), About Me code with safe cleaning + sparkle cursor (`js/aboutcode.js`).
+- Videos (`js/videos.js`): YouTube links or code-made demo clips. Comedy and Film hubs with comedian/filmmaker pages.
+- Live chat dock (`js/chat.js`), send-a-page-to-a-friend, invites (pretend), mail folders (Inbox/Saved/Sent/Trash), friend sorting & paging.
+- Page ratings, Top 8 drama + badges, surveys in Blasts (`js/drama.js`).
+- Forums, Classifieds, Schools (`js/pages/community.js`) and two original games (`js/pages/games.js`).

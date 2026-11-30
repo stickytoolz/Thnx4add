@@ -10,13 +10,14 @@ import { startAltCaps } from "./altcaps.js";
 import { stopSparkles } from "./aboutcode.js";
 import { drawChat } from "./chat.js";
 import { startEra, classicOn, setClassic } from "./era.js";
-import { box, pic, nameLink, personCard } from "./ui.js";
+import { box, pic, nameLink, personCard, isMusic } from "./ui.js";
 import { homePage } from "./pages/home.js";
 import { profilePage, commentsPage } from "./pages/profile.js";
 import { editPage, layoutPage, topPage, settingsPage } from "./pages/edit.js";
 import { friendsPage, requestsPage, mailPage, blastsPage, blogPage, postPage } from "./pages/social.js";
 import { musicPage } from "./pages/music.js";
-import { videosPage, invitePage } from "./pages/community.js";
+import { videosPage, invitePage, forumsPage, topicPage, classifiedsPage, schoolsPage, comedyPage, filmPage } from "./pages/community.js";
+import { gamesPage, stopGames } from "./pages/games.js";
 import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
 
 const main = () => document.getElementById("main");
@@ -43,6 +44,14 @@ const routes = [
   [/^\/music$/, () => musicPage],
   [/^\/videos$/, () => videosPage],
   [/^\/invite$/, () => invitePage],
+  [/^\/forums(?:\/([^/]+))?$/, () => forumsPage],
+  [/^\/topic\/([^/]+)$/, () => topicPage],
+  [/^\/classifieds$/, () => classifiedsPage],
+  [/^\/schools$/, () => schoolsPage],
+  [/^\/school\/([^/]+)$/, () => schoolsPage],
+  [/^\/comedy$/, () => comedyPage],
+  [/^\/film$/, () => filmPage],
+  [/^\/games(?:\/([^/]+))?$/, () => gamesPage],
   [/^\/groups$/, () => groupsPage],
   [/^\/group\/([^/]+)$/, () => groupPage],
   [/^\/events$/, () => eventsPage],
@@ -71,6 +80,7 @@ export function render() {
   document.body.classList.remove("on-profile");
   clearCustomCode();
   stopSparkles();
+  stopGames();
   for (const [re, pageFn] of routes) {
     const m = path.match(re);
     if (m) {
@@ -149,7 +159,7 @@ function drawTopBar() {
 // ---------- landing ----------
 function landingPage(root) {
   const fresh = S.users().filter((u) => u.kind === "person").sort((a, b) => b.joined - a.joined).slice(0, 8);
-  const bands = S.users().filter((u) => u.kind === "band").slice(0, 4);
+  const bands = S.users().filter(isMusic).slice(0, 4);
   root.innerHTML = `<div class="page">
     <section class="hero">
       <div class="hero-text">
@@ -177,14 +187,14 @@ function landingPage(root) {
 
 // ---------- sign up / sign in ----------
 function signUpPage(root, _p, query) {
-  const music = query?.get("kind") === "band";
+  const music = query?.get("kind") === "band" || !!query?.get("act");
   root.innerHTML = `<div class="page narrow">${box("Make your page", `
     <form class="form" id="su" novalidate>
       <fieldset class="seg"><legend>This page is for</legend>
         <label><input type="radio" name="kind" value="person" ${music ? "" : "checked"}> Me</label>
-        <label><input type="radio" name="kind" value="band" ${music ? "checked" : ""}> A music page</label>
+        <label><input type="radio" name="kind" value="band" ${music ? "checked" : ""}> A music, comedy or film page</label>
       </fieldset>
-      <label class="act-pick">What kind of music page?<select name="act"><option value="band">A band</option><option value="artist">A solo artist / singer / rapper</option><option value="dj">A DJ</option></select></label>
+      <label class="act-pick">What kind of page?<select name="act"><option value="band">A band</option><option value="artist">A solo artist / singer / rapper</option><option value="dj">A DJ</option><option value="comedian" ${query?.get("act") === "comedian" ? "selected" : ""}>A comedian</option><option value="filmmaker" ${query?.get("act") === "filmmaker" ? "selected" : ""}>A filmmaker / video maker</option></select></label>
       <label>Display name<input name="name" maxlength="40" required autocomplete="nickname"></label>
       <label>Page address <span class="hint">letters, numbers, dots and underscores</span>
         <div class="addr"><span>thnx4add.com/</span><input name="handle" maxlength="24" required autocapitalize="off" spellcheck="false"></div></label>
@@ -226,9 +236,9 @@ function signUpPage(root, _p, query) {
     const u = blankUser({
       id: uid("u_"), handle, name, kind, email: f.email.value.trim(), pw: await S.hashPw(f.pw.value),
       birthday: f.birthday.value, city: f.city.value.trim(), joined: Date.now(), lastLogin: Date.now(),
-      headline: kind === "band" ? (f.act.value === "dj" ? "first mix up soon" : f.act.value === "artist" ? "new music coming!!" : "new band, who dis") : "new here!! add me", mood: "excited", moodFace: "🤩",
+      headline: kind === "band" ? ({ dj: "first mix up soon", artist: "new music coming!!", comedian: "first open mic this week, wish me luck", filmmaker: "new short film coming soon" }[f.act.value] || "new band, who dis") : "new here!! add me", mood: "excited", moodFace: "🤩",
       theme: { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
-      band: kind === "band" ? { act: ["band", "artist", "dj"].includes(f.act.value) ? f.act.value : "band", genre: "", label: "Unsigned", members: "", songs: [{ name: f.act.value === "dj" ? "Demo Mix" : "Demo Song", seed: handle + "0", plays: 0 }], playsToday: 0, shows: [] } : null,
+      band: kind === "band" ? { act: ["band", "artist", "dj", "comedian", "filmmaker"].includes(f.act.value) ? f.act.value : "band", genre: "", label: "Unsigned", members: "", songs: ["comedian", "filmmaker"].includes(f.act.value) ? [] : [{ name: f.act.value === "dj" ? "Demo Mix" : "Demo Song", seed: handle + "0", plays: 0 }], jokes: [], playsToday: 0, shows: [] } : null,
     });
     const d = S.data();
     d.users[u.id] = u;

@@ -1,7 +1,7 @@
 // Your home dashboard after signing in.
 import { esc, escLines, ago, num, toast } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.js";
+import { box, pic, nameLink, personCard, needSignIn, empty, link, isMusic } from "../ui.js";
 import { render } from "../app.js";
 import { signOf, horoscope, whoViewedBox } from "../era.js";
 import { topDrama, badgesHtml, topSpots } from "../drama.js";
@@ -27,7 +27,7 @@ export function homePage(root) {
     return next - today < 14 * 864e5;
   });
   const myEvents = d.events.filter((e) => e.invited.includes(m.id) && !e.going.includes(m.id) && !e.maybe.includes(m.id));
-  const acts = S.users().filter((u) => u.kind === "band");
+  const acts = S.users().filter(isMusic);
   const featured = acts[new Date().getDate() % acts.length];
 
   const drama = topDrama(m);

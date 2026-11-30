@@ -71,8 +71,10 @@ export function editPage(root) {
           <label class="check"><input type="checkbox" name="sparkle" ${m.sparkleCursor ? "checked" : ""}> Sparkles follow the mouse on my page</label>
           ${band ? area("Members (who plays what)", "members", m.band.members, 3, 400) : area("Looking to meet", "wantToMeet", m.wantToMeet, 3, 600)}`)}
         ${band ? box("Music info", `
-          <label>This page is for<select name="act">${[["band", "A band"], ["artist", "A solo artist"], ["dj", "A DJ"]].map(([k, l]) => `<option value="${k}" ${(m.band.act || "band") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label>This page is for<select name="act">${[["band", "A band"], ["artist", "A solo artist"], ["dj", "A DJ"], ["comedian", "A comedian"], ["filmmaker", "A filmmaker"]].map(([k, l]) => `<option value="${k}" ${(m.band.act || "band") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
           <div class="row2">${field("Genre", "genre", m.band.genre, 'maxlength="30"')}${select("Label", "label", m.band.label, ["Unsigned", "Indie", "Major", "Self-released"])}</div>
+          ${m.band.act === "comedian" ? `<label>Jokes <span class="hint">(one per line, they show on your page)</span><textarea name="jokes" rows="5" maxlength="6000">${esc((m.band.jokes || []).join("\n"))}</textarea></label>` : ""}
+          ${["comedian", "filmmaker"].includes(m.band.act) ? `<p class="tiny">Add your sets and films as videos on the <a href="#/videos?by=${encodeURIComponent(m.handle)}">Videos page</a>.</p>` : ""}
           <h3>Songs</h3><p class="tiny">Paste a link to each song (Spotify, Apple Music, YouTube, SoundCloud or a Bandcamp embed code). Leave a link blank to use one of our tunes. Visitors don't need an account to listen.</p>
           ${[0, 1, 2].map((i) => { const sg = m.band.songs[i] || {}; return `<div class="row2 song-edit"><input name="sn${i}" value="${esc(sg.name || "")}" placeholder="Song ${i + 1} name" aria-label="Song ${i + 1} name" maxlength="50"><input name="sl${i}" value="${esc(sg.link || sg.embed || "")}" placeholder="Song ${i + 1} link" aria-label="Song ${i + 1} link" spellcheck="false"></div>`; }).join("")}
           <h3>Upcoming shows</h3><div id="shows">${m.band.shows.map((s, i) => `<div class="row3 show-row"><input type="date" name="sd${i}" value="${new Date(s.date).toISOString().slice(0, 10)}" aria-label="Date"><input name="sv${i}" value="${esc(s.venue)}" placeholder="Venue" aria-label="Venue"><input name="sc${i}" value="${esc(s.city)}" placeholder="City" aria-label="City"></div>`).join("")}
@@ -184,7 +186,8 @@ export function editPage(root) {
     if (band) {
       m.band.members = v("members").slice(0, 400);
       m.band.genre = v("genre").slice(0, 30);
-      if (["band", "artist", "dj"].includes(v("act"))) m.band.act = v("act");
+      if (["band", "artist", "dj", "comedian", "filmmaker"].includes(v("act"))) m.band.act = v("act");
+      if (f.jokes) m.band.jokes = v("jokes").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20).map((x) => x.slice(0, 280));
       m.band.label = v("label");
       const shows = [];
       m.band.shows.forEach((s, i) => {

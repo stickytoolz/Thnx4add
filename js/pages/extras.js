@@ -28,7 +28,7 @@ export function browsePage(root, _p, query) {
     <div class="browse-grid">
       ${box("Filter", `<form class="form" id="bf">
         <label>Search<input name="q" value="${esc(q)}" placeholder="name, interest, city…"></label>
-        <label>Show<select name="kind"><option value="all">Everyone</option><option value="person" ${kind === "person" ? "selected" : ""}>People</option><option value="band" ${kind === "band" ? "selected" : ""}>Music pages</option></select></label>
+        <label>Show<select name="kind"><option value="all">Everyone</option><option value="person" ${kind === "person" ? "selected" : ""}>People</option><option value="band" ${kind === "band" ? "selected" : ""}>Music, comedy & film</option></select></label>
         <label>City or state<input name="place" value="${esc(place)}"></label>
         <div class="row2"><label>Age from<input type="number" name="min" min="13" max="99" value="${min}"></label><label>to<input type="number" name="max" min="13" max="99" value="${max}"></label></div>
         <label class="check"><input type="checkbox" name="on" value="1" ${on ? "checked" : ""}> On now</label>

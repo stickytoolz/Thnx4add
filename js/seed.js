@@ -55,14 +55,23 @@ const bands = [
   ["u_milo", "milokidmusic", "Milo Kid", "Bedroom Pop", "Unsigned", "Minneapolis", "MN", "made this one at 3am", "One guy, one laptop, a lot of reverb.", "Milo — everything", "artist"],
   ["u_djfizz", "djfizzpop", "DJ Fizz Pop", "Electro", "Indie", "Miami", "FL", "Friday mix is UP. turn it up", "Party mixes, mashups and loud sneakers. Book me for your thing.", "Fizz — decks", "dj"],
   ["u_djvelvet", "djvelvetnight", "DJ Velvet Night", "House", "Unsigned", "Chicago", "IL", "late night set tonight", "Deep house for the 2am crowd. Slow builds, big drops.", "Velvet — decks & samples", "dj"],
+  ["u_benny", "bennypunchline", "Benny Punchline", "Stand-up", "Unsigned", "Philadelphia", "PA", "open mic tuesday, come heckle (nicely)", "Stand-up comic. Day job: pretzel guy. Night job: making 9 strangers laugh in a bar basement.", "Benny — jokes, Benny's mom — front row", "comedian"],
+  ["u_dot", "dotdoessketch", "Dot & The Dots", "Sketch", "Indie", "Columbus", "OH", "new sketch every friday", "Three friends making sketch comedy with one camcorder and zero budget.", "Dot, Rico, and Tam — writing & acting", "comedian"],
+  ["u_ava", "avareels", "Ava Reels", "Short films", "Indie", "Savannah", "GA", "my short got into a festival!!!", "I make tiny movies about big feelings. Film student, coffee addict.", "Ava — writer & director, my roommate — sound", "filmmaker"],
+  ["u_vhs", "kidvhsfilms", "Kid VHS", "Skate videos", "Unsigned", "San Diego", "CA", "new edit dropping this week", "Skate videos and music videos shot on whatever camera still works.", "Kid VHS — camera & editing", "filmmaker"],
 ];
+
+const JOKES = {
+  u_benny: ["I told my phone I needed a break. Now it's on 1%.", "My Top 8 is just people who owe me money.", "Dial-up taught me patience. Wi-Fi took it back.", "I burned my friend a mix CD. It was the same song 14 times. We're not friends anymore. The song was great though."],
+  u_dot: ["Sketch idea: a guy who changes his layout so often his page files a missing person report.", "We tried to film outside but the sun kept stealing scenes.", "Our budget is $12 and a borrowed tripod. Hollywood, call us."],
+};
 
 const GLITTER_IDS = ["g_thnx", "g_hi", "g_friday", "g_weekend", "g_miss", "g_love", "g_bday", "g_top8", "g_cb", "g_rawr", "g_bff", "g_party", "g_hugs"];
 
 const DJ_MIXES = ["Friday Night Mix Vol. 3", "Mall Food Court Mashup", "Sneaker Squeak Remix", "2AM Bus Ride Mix", "Velvet Rope (Extended)", "Glow Stick Diaries"];
 
 /** Ids of music pages, so older saved demos can pick up ones added later. */
-export const MUSIC_IDS = ["u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet"];
+export const MUSIC_IDS = ["u_static", "u_neon", "u_dust", "u_gloss", "u_juno", "u_milo", "u_djfizz", "u_djvelvet", "u_benny", "u_dot", "u_ava", "u_vhs"];
 
 export function buildSeed() {
   const now = Date.now();
@@ -91,7 +100,7 @@ export function buildSeed() {
         education: ["College", "High school", "Some college", "Grad school"][i % 4],
         occupation: ["Barista", "Skate shop", "Web designer", "Radio DJ", "Poet / cashier", "Nurse", "Musician", "Lifeguard", "IT", "Muralist", "Teacher", "Artist", "Trail guide", "Marketing"][i],
       },
-      schools: [{ name: ["Northside High", "Bayview College", "Lakewood High", "City Community College"][i % 4], years: "2015–2019" }],
+      schools: [{ name: ["Northside High", "Bayview College", "Lakewood High", "City Community College"][i % 4], years: `${2012 + (i % 3) * 3}–${2016 + (i % 3) * 3}` }],
       work: i % 2 ? [{ name: ["Bean There Cafe", "Grindhouse Skate", "Pixel Shop", "WXRD College Radio"][i % 4], role: "Crew" }] : [],
       theme: { ...PRESETS[preset], preset },
     });
@@ -103,15 +112,17 @@ export function buildSeed() {
   users.u_kira.sparkleCursor = true;
 
   bands.forEach(([id, handle, name, genre, label, city, region, headline, about, members, act = "band"], i) => {
-    const preset = ["rave", "midnight", "skate", "glitter", "purple", "teal", "rave", "black"][i];
+    const preset = ["rave", "midnight", "skate", "glitter", "purple", "teal", "rave", "black", "orange", "blue", "library", "charcoal"][i];
+    const showbiz = act === "comedian" || act === "filmmaker";
     users[id] = blankUser({
-      id, handle, name, kind: "band", city, region, headline, aboutMe: about, mood: "rockin", moodFace: "🎸", onNow: i === 0,
+      id, handle, name, kind: "band", city, region, headline, aboutMe: about, mood: showbiz ? "inspired" : "rockin", moodFace: act === "comedian" ? "🎤" : act === "filmmaker" ? "🎬" : "🎸", onNow: i === 0 || i === 8,
       views: 2000 + i * 3333, joined: now - (200 + i * 40 - (i > 3 ? 150 : 0)) * D, lastLogin: now - i * 5 * H,
       status: headline, statusTs: now - (i + 2) * 5 * H,
       theme: { ...PRESETS[preset], preset },
       band: {
         act, genre, label, members,
-        songs: [0, 1, 2].map((k) => ({ name: act === "dj" ? DJ_MIXES[(i * 3 + k) % DJ_MIXES.length] : TRACK_NAMES[(i * 3 + k + 3) % TRACK_NAMES.length], seed: handle + k, plays: 900 + ((i + 1) * (k + 3) * 1373) % 20000 })),
+        jokes: JOKES[id] || [],
+        songs: showbiz ? [] : [0, 1, 2].map((k) => ({ name: act === "dj" ? DJ_MIXES[(i * 3 + k) % DJ_MIXES.length] : TRACK_NAMES[(i * 3 + k + 3) % TRACK_NAMES.length], seed: handle + k, plays: 900 + ((i + 1) * (k + 3) * 1373) % 20000 })),
         playsToday: 40 + i * 31,
         shows: [3, 10, 24].map((dd, k) => ({ date: now + (dd + i) * D, venue: ["The Basement", "Rec Center", "Lucky's", "The Warehouse"][(i + k) % 4], city: ["Nashville, TN", "Austin, TX", "Portland, OR", "Los Angeles, CA", "Atlanta, GA"][(i + k) % 5] })),
       },
@@ -193,9 +204,43 @@ export function buildSeed() {
   Object.values(users).filter((u) => u.kind === "band").forEach((b, i) => {
     b.band.songs.slice(0, 2).forEach((sg, k) => videos.push({ id: `vd_${b.id}_${k}`, by: b.id, kind: "gen", seed: sg.seed, style: ["bars", "rings", "waves", "stars"][(i + k) % 4], title: `${sg.name} (${k ? "live" : "official video"})`, ts: now - (i * 3 + k + 1) * D, views: 400 + ((i + 2) * (k + 5) * 911) % 9000 }));
   });
+  [["u_benny", "Open mic set (Tuesday)", "rings"], ["u_benny", "Pretzel stand stories", "bars"], ["u_dot", "Sketch: The Layout Intervention", "stars"], ["u_dot", "Sketch: Top 8 Court", "waves"], ["u_ava", "Paper Boats (short film)", "waves"], ["u_ava", "Festival trailer", "stars"], ["u_vhs", "Parking Lot Lines (skate edit)", "bars"], ["u_vhs", "Static Valentine music video", "rings"]].forEach(([by, title, style], k) => {
+    if (users[by]) videos.push({ id: `vd_${by}_${k}`, by, kind: "gen", seed: by + title, style, title, ts: now - (k + 1) * 19 * H, views: 300 + k * 911 });
+  });
   [["u_marcus", "Saturday skate sesh edit", "waves"], ["u_kira", "speedpaint: spooky cat", "stars"], ["u_priya", "making a layout in 60 seconds", "bars"], ["u_dev", "Thursday night radio set", "rings"], ["u_sam", "sunset hike timelapse", "waves"]].forEach(([by, title, style], k) => {
     if (users[by]) videos.push({ id: `vd_${by}`, by, kind: "gen", seed: by + "vid", style, title, ts: now - (k + 2) * 11 * H, views: 120 + k * 377 });
   });
 
-  return { v: 1, users, friends, videos, chats: {}, invites: [], requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
+  const forums = {
+    cats: [
+      { id: "fc_music", name: "Music", about: "Bands, songs, shows, gear." },
+      { id: "fc_layouts", name: "Layouts & Codes", about: "Help with your page, share layout codes." },
+      { id: "fc_tv", name: "TV & Movies", about: "What are you watching?" },
+      { id: "fc_games", name: "Games", about: "Console, PC, phone, board games." },
+      { id: "fc_advice", name: "Advice", about: "Life stuff. Be kind." },
+      { id: "fc_random", name: "Random", about: "Anything goes (within the rules)." },
+    ],
+    topics: [
+      { id: "ft1", cat: "fc_music", by: "u_leo", title: "Best album to play start to finish?", ts: now - 30 * H, posts: [{ from: "u_leo", ts: now - 30 * H, text: "No skipping allowed. Go." }, { from: "u_sky", ts: now - 28 * H, text: "anything with a sad violin on track 3" }, { from: "u_dev", ts: now - 20 * H, text: "a good R&B album on a rainy day, no contest" }] },
+      { id: "ft2", cat: "fc_layouts", by: "u_kira", title: "how do I make my About Me sparkle??", ts: now - 10 * H, posts: [{ from: "u_kira", ts: now - 10 * H, text: "I want the glitter text everyone has" }, { from: "u_priya", ts: now - 9 * H, text: "Edit my page > About me > Add some flair > Glitter text. Then change the words!" }] },
+      { id: "ft3", cat: "fc_random", by: "u_ben", title: "Pineapple on pizza: final answer", ts: now - 50 * H, posts: [{ from: "u_ben", ts: now - 50 * H, text: "This thread will settle it forever." }, { from: "u_tina", ts: now - 49 * H, text: "yes. next question." }, { from: "u_nia", ts: now - 47 * H, text: "absolutely not lol" }] },
+      { id: "ft4", cat: "fc_advice", by: "u_sam", title: "first time moving to a new city, tips?", ts: now - 70 * H, posts: [{ from: "u_sam", ts: now - 70 * H, text: "Moving in a month. How do you make friends as an adult?" }, { from: "u_rosa", ts: now - 66 * H, text: "Join a group here! And say yes to everything for a month." }] },
+      { id: "ft5", cat: "fc_games", by: "u_omar", title: "Post your high score in Sparkle Catch", ts: now - 6 * H, posts: [{ from: "u_omar", ts: now - 6 * H, text: "Got 412. Beat it." }] },
+      { id: "ft6", cat: "fc_tv", by: "u_jade", title: "shows you'd watch again for the first time", ts: now - 15 * H, posts: [{ from: "u_jade", ts: now - 15 * H, text: "go!!" }, { from: "u_mia", ts: now - 12 * H, text: "any cooking competition tbh" }] },
+    ],
+  };
+
+  const classifieds = [
+    { id: "cl1", cat: "band", by: "u_static", title: "Drummer wanted (pop punk)", body: "Our drummer moved away. Practice Tue/Thu. Must own sticks and a sense of humor.", where: "Nashville, TN", ts: now - 20 * H },
+    { id: "cl2", cat: "rides", by: "u_sky", title: "Ride to the Neon Lullaby show?", body: "Will pay gas + snacks. Leaving Portland Friday afternoon.", where: "Portland, OR", ts: now - 8 * H },
+    { id: "cl3", cat: "roommates", by: "u_tina", title: "Room open in 3-bedroom", body: "Quiet-ish house, two nurses and a cat. Close to the train.", where: "Chicago, IL", ts: now - 40 * H },
+    { id: "cl4", cat: "jobs", by: "u_jade", title: "Barista needed (weekends)", body: "Bean There Cafe is hiring! Must tolerate my singing.", where: "Tampa, FL", ts: now - 26 * H },
+    { id: "cl5", cat: "sale", by: "u_omar", title: "Old flip phones, 3 for $10", body: "They work. Mostly. Great for nostalgia.", where: "Detroit, MI", ts: now - 60 * H },
+    { id: "cl6", cat: "free", by: "u_rosa", title: "Free paint (leftover from murals)", body: "Purple, teal and a weird orange. Come grab it.", where: "Albuquerque, NM", ts: now - 14 * H },
+    { id: "cl7", cat: "lost", by: "u_marcus", title: "Lost: green skateboard wheel", body: "Near the downtown skatepark. Sentimental value, it's just a wheel.", where: "Long Beach, CA", ts: now - 5 * H },
+  ];
+
+  const scores = { catch: [{ by: "u_omar", score: 412, ts: now - 6 * H }, { by: "u_kira", score: 365, ts: now - 20 * H }, { by: "u_marcus", score: 290, ts: now - 30 * H }], memory: [{ by: "u_priya", score: 14, ts: now - 9 * H }, { by: "u_jade", score: 18, ts: now - 40 * H }] };
+
+  return { v: 1, users, friends, videos, chats: {}, invites: [], forums, classifieds, scores, requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
 }

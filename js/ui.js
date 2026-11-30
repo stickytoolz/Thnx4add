@@ -56,7 +56,11 @@ export const ACTS = {
   band: { tag: "band", one: "Band", many: "Bands", songs: "Songs", about: "About the band", members: "Members" },
   artist: { tag: "artist", one: "Artist", many: "Artists", songs: "Songs", about: "About the artist", members: "Who plays" },
   dj: { tag: "DJ", one: "DJ", many: "DJs", songs: "Mixes", about: "About the DJ", members: "Behind the decks" },
+  comedian: { tag: "comedy", one: "Comedian", many: "Comedians", songs: "Sets", about: "About the comedian", members: "Who's on stage" },
+  filmmaker: { tag: "film", one: "Filmmaker", many: "Filmmakers", songs: "Films", about: "About the filmmaker", members: "The crew" },
 };
+export const MUSIC_ACTS = ["band", "artist", "dj"];
+export const isMusic = (u) => u?.kind === "band" && MUSIC_ACTS.includes(actOf(u));
 export const actOf = (u) => (u?.band && ACTS[u.band.act] ? u.band.act : "band");
 
 /** The "+add to my page+" and "+go to page+" buttons on a song. */
