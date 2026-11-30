@@ -3,6 +3,7 @@ import { esc, toast, shrinkImage, safeImg, fmtDate } from "../util.js";
 import * as S from "../store.js";
 import * as T from "../tunes.js";
 import { SCENES, applyCustomCode, sceneHtml } from "../customcode.js";
+import { classicOn, setClassic } from "../era.js";
 import { PRESETS, FONTS, PATTERNS, BORDERS, EFFECTS, applyTheme, cleanTheme, themeToCode, codeToTheme } from "../themes.js";
 import { TRACK_NAMES } from "../tunes.js";
 import { parseMusicLink, embedHtml, SERVICES } from "../musiclinks.js";
@@ -378,6 +379,9 @@ export function settingsPage(root) {
       <label class="check"><input type="checkbox" name="approve" ${m.approveComments ? "checked" : ""}> I approve comments before they show up</label>
       <label class="check"><input type="checkbox" name="autoplay" ${m.autoplayOff ? "" : "checked"}> Play Page Tracks automatically when I open a page</label>
       <button class="btn">Save</button></form>`)}
+    ${box("Look & feel", `<form id="lookf" class="form">
+      <label class="check"><input type="checkbox" name="classic" ${classicOn() ? "checked" : ""}> Classic mode: smaller, packed-in 2006-style pages</label>
+      <p class="tiny">These are saved on this device only.</p></form>`)}
     ${box("Blocked", blocked.length ? `<ul class="plain">${blocked.map((u) => `<li>${pic(u, "xs", false)} ${esc(u.name)} <button class="link-btn" data-unblock="${u.id}">Unblock</button></li>`).join("")}</ul>` : "<p class='empty'>You haven't blocked anyone.</p>")}
     ${box("Account", `<p>Page address: <b>thnx4add.com/${esc(m.handle)}</b><br>Member since ${fmtDate(m.joined)}</p>
       ${m.pw ? "" : `<p class="tiny">You're looking around as a pretend person. Make your own page to keep your stuff.</p>`}
@@ -391,6 +395,12 @@ export function settingsPage(root) {
     m.autoplayOff = !e.target.autoplay.checked;
     S.save();
     toast("Settings saved!");
+  });
+  root.querySelector("#lookf").addEventListener("change", (e) => {
+    setClassic(e.currentTarget.classic.checked);
+    const ct = document.getElementById("classic-toggle");
+    if (ct) ct.textContent = classicOn() ? "Classic mode: ON" : "Classic mode: off";
+    toast("Saved!");
   });
   root.querySelectorAll("[data-unblock]").forEach((b) => b.addEventListener("click", () => {
     m.blocked = m.blocked.filter((x) => x !== b.dataset.unblock);

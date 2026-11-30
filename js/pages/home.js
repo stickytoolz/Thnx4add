@@ -3,6 +3,7 @@ import { esc, escLines, ago, num, toast } from "../util.js";
 import * as S from "../store.js";
 import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.js";
 import { render } from "../app.js";
+import { signOf, horoscope, whoViewedBox } from "../era.js";
 
 export function homePage(root) {
   const m = S.me();
@@ -53,6 +54,8 @@ export function homePage(root) {
             <input name="s" maxlength="140" placeholder="Set your status…" value="${esc(m.status)}" aria-label="Status">
             <button class="btn btn-small">Update</button></form>
             <p class="tiny">${m.status ? `Last updated ${ago(m.statusTs)}` : "Tell your friends what you're up to."}</p>`)}
+        ${(() => { const sg = signOf(m.birthday, m.details?.zodiac); return sg ? box(`${sg[1]} Your horoscope`, `<p class="tiny"><b>${sg[0]}</b> · today</p><p>${esc(horoscope(sg[0]))}</p>`, "horoscope") : ""; })()}
+        ${box("Who viewed me", whoViewedBox(m.views || 0))}
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
       <div class="home-main">

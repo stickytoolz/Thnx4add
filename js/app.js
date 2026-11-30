@@ -7,6 +7,7 @@ import { blankUser, MASCOT_ID } from "./seed.js";
 import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
+import { startEra, classicOn, setClassic } from "./era.js";
 import { box, pic, nameLink, personCard } from "./ui.js";
 import { homePage } from "./pages/home.js";
 import { profilePage, commentsPage } from "./pages/profile.js";
@@ -112,9 +113,20 @@ function drawTopBar() {
     </div>
     <nav class="tabs" aria-label="Main">
       ${m ? tab("#/home", "Home") + tab(`#/u/${encodeURIComponent(m.handle)}`, "My Page") : tab("#/", "Welcome")}
-      ${tab("#/browse", "Browse")}${tab("#/music", "Music")}${tab("#/groups", "Groups")}${tab("#/events", "Events")}
+      ${tab("#/browse", "Browse")}${tab("#/music", "Music")}${tab("#/videos", "Videos")}
       ${m ? tab("#/blasts", "Blasts") + tab("#/mail", "Mail", c.mail) + tab("#/requests", "Adds", c.reqs) + tab("#/layout", "Layout") : ""}
+      <button class="tab more-btn" data-act="more" aria-expanded="false" aria-controls="more-panel">More ▾</button>
+    </nav>
+    <nav class="more-panel" id="more-panel" hidden aria-label="More">
+      ${[["#/groups", "Groups"], ["#/events", "Events"], ["#/forums", "Forums"], ["#/classifieds", "Classifieds"], ["#/schools", "Schools"], ["#/comedy", "Comedy"], ["#/film", "Film"], ["#/games", "Games"], ["#/invite", "Invite friends"]].map(([h, l]) => tab(h, l)).join("")}
     </nav>`;
+  const moreBtn = bar.querySelector("[data-act=more]");
+  const morePanel = bar.querySelector("#more-panel");
+  if (morePanel.querySelector(".tab.on")) { morePanel.hidden = false; moreBtn.setAttribute("aria-expanded", "true"); }
+  moreBtn.addEventListener("click", () => {
+    morePanel.hidden = !morePanel.hidden;
+    moreBtn.setAttribute("aria-expanded", String(!morePanel.hidden));
+  });
   bar.querySelector(".search").addEventListener("submit", (e) => {
     e.preventDefault();
     go("/browse?q=" + encodeURIComponent(e.target.q.value.trim()));
@@ -270,6 +282,14 @@ document.addEventListener("click", (e) => {
   if (a && a.getAttribute("href") === location.hash) render();
 });
 
+// Footer: classic mode switch
+const classicBtn = document.getElementById("classic-toggle");
+if (classicBtn) {
+  const label = () => (classicBtn.textContent = classicOn() ? "Classic mode: ON" : "Classic mode: off");
+  label();
+  classicBtn.addEventListener("click", () => { setClassic(!classicOn()); label(); });
+}
+
 // Demo banner
 document.getElementById("demo-reset")?.addEventListener("click", () => {
   if (!confirm("Reset the demo? Everything you made in this browser will be wiped.")) return;
@@ -278,5 +298,6 @@ document.getElementById("demo-reset")?.addEventListener("click", () => {
   toast("Demo reset.");
   go("/");
 });
+startEra();
 render();
 startAltCaps(document.getElementById("main"));

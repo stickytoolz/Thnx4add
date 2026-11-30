@@ -43,7 +43,7 @@ export function nameLink(u) {
 export function onNowBadge(u) {
   if (!u) return "";
   const live = u.onNow || u.id === S.me()?.id;
-  return live ? `<span class="on-now"><i></i>On now</span>` : `<span class="seen">Seen ${ago(u.lastLogin)}</span>`;
+  return live ? `<span class="on-now"><i></i><b>Online Now!</b></span>` : `<span class="seen">Seen ${ago(u.lastLogin)}</span>`;
 }
 
 /** A card with a person's pic and name, used in Top 8, friends lists, browse, etc. */

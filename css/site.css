@@ -646,3 +646,39 @@ body.on-profile { background: var(--cream); }
 .altwrap.on .altcaps { color: var(--ink); background: var(--lime); border-color: var(--ink); }
 .profile .altcaps { color: inherit; opacity: .8; }
 .profile .altwrap.on .altcaps { color: var(--ink); opacity: 1; }
+
+/* ---------- More menu ---------- */
+.more-btn { background: none; cursor: pointer; font-family: inherit; }
+.more-btn[aria-expanded=true] { border-color: var(--lime); }
+.more-panel { max-width: 1120px; margin: 0 auto; padding: 0 12px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.more-panel .tab { font-size: .82rem; background: rgba(255,255,255,.08); }
+
+/* ---------- blinking Online Now ---------- */
+.on-now b { font-weight: 900; animation: t4a-blink 1.1s steps(1) infinite; }
+@keyframes t4a-blink { 50% { opacity: .25; } }
+
+/* ---------- horoscope & who viewed me ---------- */
+.horoscope .box-body p:last-child { font-style: italic; }
+.who-viewed p { margin: 0 0 6px; }
+.wv-faces { display: flex; gap: 6px; margin: 6px 0 8px; }
+.wv-faces span { width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 8px; background: repeating-linear-gradient(45deg, #ddd 0 4px, #c6c6c6 4px 8px); font-weight: 900; color: #777; filter: blur(.6px); }
+
+/* ---------- classic mode: smaller, denser, 2006-ish ---------- */
+body.classic { font-family: Verdana, Tahoma, Arial, sans-serif; font-size: 12px; }
+body.classic.classic.classic .page { max-width: 980px; }
+body.classic.classic.classic .profile { padding: 12px max(12px, calc((100% - 960px) / 2)) 30px; font-size: 12px; }
+body.classic.classic.classic .banner { padding: 12px; gap: 14px; }
+body.classic.classic.classic .box { border-width: 2px; border-radius: 3px; box-shadow: 2px 2px 0 var(--ink); margin-bottom: 10px; }
+body.classic.classic.classic .box-head { padding: 3px 8px; border-bottom-width: 2px; }
+body.classic.classic.classic .box-head h2 { font: 700 12px/1.3 Verdana, Arial, sans-serif; }
+body.classic.classic.classic .box-body { padding: 6px 8px; }
+body.classic.classic.classic .btn { font-size: 11px; padding: 3px 10px; border-width: 2px; box-shadow: 2px 2px 0 var(--ink); }
+body.classic.classic.classic .pic-xl { width: 130px; height: 130px; border-radius: 4px; box-shadow: none; }
+body.classic.classic.classic .pic-lg { width: 90px; height: 90px; border-radius: 4px; }
+body.classic.classic.classic .pic-md { width: 70px; height: 70px; border-radius: 3px; }
+body.classic.classic.classic .page-title { font-size: 1.4rem; }
+body.classic.classic.classic .p-name { font-size: 1.6rem; }
+body.classic.classic.classic .kv th, body.classic.classic.classic .kv td { padding: 2px 4px; }
+body.classic.classic.classic .tab { font-size: 11px; padding: 2px 8px; }
+body.classic.classic.classic .comment { padding: 6px 0; }
+body.classic.classic.classic .player { border-radius: 6px; }

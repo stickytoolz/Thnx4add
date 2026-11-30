@@ -18,11 +18,13 @@ function load() {
   return buildSeed();
 }
 
-/** Older saved demos: bring in music pages that were added to the site later. */
+/** Older saved demos: bring in pages and sections that were added to the site later. */
 function upgrade(d) {
   const missing = MUSIC_IDS.filter((id) => !d.users[id]);
-  if (!missing.length) return d;
   const fresh = buildSeed();
+  const newLists = Object.keys(fresh).filter((k) => !(k in d));
+  if (!missing.length && !newLists.length) return d;
+  newLists.forEach((k) => (d[k] = fresh[k]));
   for (const id of missing) {
     d.users[id] = fresh.users[id];
     const fr = (fresh.friends[id] || []).filter((f) => d.users[f]);
