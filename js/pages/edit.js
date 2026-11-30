@@ -217,7 +217,8 @@ export function layoutPage(root) {
     <p class="lead">Make your page look like <i>you</i>. Pick a starter, then tweak anything.</p>
     <div class="layout-grid">
       <div>
-        ${box("Starters", `<div class="presets">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" class="preset" data-preset="${k}"><span></span>${esc(p.name)}</button>`).join("")}</div>`)}
+        ${box("Starters", `<h3 class="preset-head">Plain colors</h3><div class="presets">${Object.entries(PRESETS).filter(([, p]) => p.group === "plain").map(([k, p]) => `<button type="button" class="preset plain" data-preset="${k}"><span></span>${esc(p.name)}</button>`).join("")}</div>
+          <h3 class="preset-head">Fun themes</h3><div class="presets">${Object.entries(PRESETS).filter(([, p]) => p.group !== "plain").map(([k, p]) => `<button type="button" class="preset" data-preset="${k}"><span></span>${esc(p.name)}</button>`).join("")}</div>`)}
         <form id="lf" class="form">
           ${box("Colors", `<div class="colors">${color("Background", "bg")}${color("Pattern", "patternColor")}${color("Boxes", "panel")}${color("Text", "text")}${color("Headings", "heading")}${color("Links", "link")}${color("Accent", "accent")}${color("Banner", "banner")}</div>
             <label>See-through boxes <input type="range" name="panelAlpha" min="40" max="100" value="${t.panelAlpha}"></label>`)}

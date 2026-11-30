@@ -1,6 +1,6 @@
 // Made-up people, bands, posts and comments so the demo feels lived-in.
 // Every name here is fictional.
-import { PRESETS } from "./themes.js";
+import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { TRACK_NAMES } from "./tunes.js";
 
 const H = 3600e3, D = 24 * H;
@@ -22,7 +22,7 @@ export function blankUser(o) {
     aboutMe: o.aboutMe || "", wantToMeet: o.wantToMeet || "",
     track: o.track || { seed: o.handle, name: TRACK_NAMES[(o.handle || "").length % TRACK_NAMES.length], by: o.name, file: "" },
     autoplay: false,
-    theme: o.theme || { ...PRESETS.bubblegum, preset: "bubblegum" },
+    theme: o.theme || { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
     topCount: o.topCount || 8, top: o.top || [],
     private: false, approveComments: false, blocked: [], favorites: [],
     band: o.band || null,
@@ -33,16 +33,16 @@ const people = [
   ["u_jade", "jadexoxo", "Jade", "she/her", "2003-04-12", "Tampa", "FL", "Happy Friday!!! who's going to the show", "hyper", "😝", "glitter", { music: "pop punk, mall emo, anything you can scream in the car", movies: "Mean Girls, Clueless, Scream", tv: "reality shows, cartoons at 2am", books: "Diary books, manga", heroes: "my mom & my cat Pickles", general: "lip gloss, sidekicks, photo booths, Hot Cheetos" }, "Theater kid turned barista. I collect glitter pens and bad decisions.\n\nIf you don't comment back I WILL notice lol", "People who know every word to the songs I know"],
   ["u_marcus", "marcus_skates", "Marcus", "he/him", "1999-09-03", "Long Beach", "CA", "board. coffee. repeat.", "chill", "😎", "skate", { music: "ska, hip hop, surf rock", movies: "Lords of Dogtown, Back to the Future", tv: "anything with skating", books: "Thrasher, comics", heroes: "anyone who lands it after 100 tries", general: "skating, filming, fixing old cameras" }, "I film skate videos on a camcorder from 2004. Come skate with us Saturday.", "Anyone who can teach me a kickflip that doesn't hurt"],
   ["u_priya", "priya.pixels", "Priya", "she/her", "2001-01-22", "Austin", "TX", "making websites like it's 2006", "creative", "🎨", "rave", { music: "electronic, synthwave, K-pop", movies: "Spirited Away, Hackers", tv: "baking shows", books: "sci-fi, web design books from the library", heroes: "Ada Lovelace", general: "pixel art, coding, bubble tea" }, "I design layouts for fun. Ask me about gradients, I will not stop talking.", "Other people who stay up making things"],
-  ["u_dev", "devontheradio", "Devon", "he/him", "1996-06-30", "Atlanta", "GA", "new mix tape dropping soon", "grateful", "🙏", "rainbow", { music: "R&B, soul, hip hop, gospel", movies: "Love & Basketball, Drumline", tv: "game shows", books: "biographies", heroes: "my grandma", general: "DJing, cooking, sneakers" }, "College radio DJ. Send me songs and I'll play them on Thursdays.", "Producers, singers, anybody with a sample to flip"],
+  ["u_dev", "devontheradio", "Devon", "he/him", "1996-06-30", "Atlanta", "GA", "new mix tape dropping soon", "grateful", "🙏", "black", { music: "R&B, soul, hip hop, gospel", movies: "Love & Basketball, Drumline", tv: "game shows", books: "biographies", heroes: "my grandma", general: "DJing, cooking, sneakers" }, "College radio DJ. Send me songs and I'll play them on Thursdays.", "Producers, singers, anybody with a sample to flip"],
   ["u_sky", "skyfallsdown", "Skylar", "they/them", "2002-11-11", "Portland", "OR", "rain on the window and sad songs", "melancholy", "🌧️", "midnight", { music: "emo, shoegaze, anything with a violin", movies: "Donnie Darko, Edward Scissorhands", tv: "old horror shows", books: "poetry", heroes: "every band that ever played a basement", general: "eyeliner, journaling, thrift stores" }, "I write poetry in the back of receipts. Hi.", "People who still burn CDs for their friends"],
-  ["u_tina", "tinaturbo", "Tina", "she/her", "1998-02-14", "Chicago", "IL", "I run on iced coffee and spite", "productive", "💪", "plain", { music: "indie rock, 90s alt", movies: "anything with a heist", tv: "crime docs", books: "mysteries", heroes: "nurses", general: "running, puzzles, karaoke" }, "Nurse by day, karaoke queen by night.", "Karaoke partners. Must know duets."],
+  ["u_tina", "tinaturbo", "Tina", "she/her", "1998-02-14", "Chicago", "IL", "I run on iced coffee and spite", "productive", "💪", "classic", { music: "indie rock, 90s alt", movies: "anything with a heist", tv: "crime docs", books: "mysteries", heroes: "nurses", general: "running, puzzles, karaoke" }, "Nurse by day, karaoke queen by night.", "Karaoke partners. Must know duets."],
   ["u_leo", "leo_on_bass", "Leo", "he/him", "2000-07-07", "Nashville", "TN", "bass is the heartbeat", "rockin", "🤘", "library", { music: "jazz, funk, classic rock", movies: "School of Rock, Whiplash", tv: "music docs", books: "music theory", heroes: "session players nobody knows", general: "bass, records, coffee" }, "Bass player for hire. I play in Static Valentine.", "Drummers who show up on time"],
   ["u_mia", "miamoonbeam", "Mia", "she/her", "2004-03-03", "Miami", "FL", "beach then sleep", "sleepy", "😴", "ocean", { music: "reggaeton, pop, beach playlists", movies: "Moana, Lilo & Stitch", tv: "cooking shows", books: "romance", heroes: "lifeguards", general: "surfing, sunsets, mango smoothies" }, "Probably at the beach. Leave a comment I'll see it later.", "People with boats lol"],
-  ["u_omar", "omarcodes", "Omar", "he/him", "1997-12-01", "Detroit", "MI", "fixing your computer for free (it's not free)", "nerdy", "🤓", "plain", { music: "techno, lo-fi", movies: "The Matrix, WALL-E", tv: "anime", books: "fantasy", heroes: "people who back up their files", general: "PC building, retro games, cars" }, "IT guy. Yes I tried turning it off and on.", "Retro game collectors"],
+  ["u_omar", "omarcodes", "Omar", "he/him", "1997-12-01", "Detroit", "MI", "fixing your computer for free (it's not free)", "nerdy", "🤓", "charcoal", { music: "techno, lo-fi", movies: "The Matrix, WALL-E", tv: "anime", books: "fantasy", heroes: "people who back up their files", general: "PC building, retro games, cars" }, "IT guy. Yes I tried turning it off and on.", "Retro game collectors"],
   ["u_rosa", "rosa_rainbow", "Rosa", "she/they", "2001-05-05", "Albuquerque", "NM", "painted my whole room purple", "artsy", "🌈", "rainbow", { music: "Latin pop, indie folk", movies: "Coco, Frida", tv: "art shows", books: "graphic novels", heroes: "Frida Kahlo", general: "murals, plants, tamales" }, "Muralist. Painting a wall near you soon.", "Folks who want a wall painted"],
-  ["u_ben", "benjamin.b", "Ben", "he/him", "1995-08-19", "Boston", "MA", "pizza is a vegetable", "hungry", "🍕", "skate", { music: "punk, folk punk", movies: "Superbad, Hot Fuzz", tv: "sports", books: "history", heroes: "my little brother", general: "hockey, cooking, dad jokes" }, "Teacher. Hockey on weekends.", "People who want to start a pizza club"],
+  ["u_ben", "benjamin.b", "Ben", "he/him", "1995-08-19", "Boston", "MA", "pizza is a vegetable", "hungry", "🍕", "navy", { music: "punk, folk punk", movies: "Superbad, Hot Fuzz", tv: "sports", books: "history", heroes: "my little brother", general: "hockey, cooking, dad jokes" }, "Teacher. Hockey on weekends.", "People who want to start a pizza club"],
   ["u_kira", "kira.kawaii", "Kira", "she/her", "2005-10-31", "Seattle", "WA", "spooky season is all year", "spooky", "👻", "glitter", { music: "J-pop, Vocaloid, anime openings", movies: "Coraline, Nightmare Before Christmas", tv: "anime", books: "manga", heroes: "my art teacher", general: "drawing, plushies, cosplay" }, "Draws cute things. Takes commissions.", "Cosplay buddies for con season"],
-  ["u_sam", "sammy_sunshine", "Sam", "he/they", "2003-06-21", "Denver", "CO", "hiking >>> everything", "outdoorsy", "🏔️", "ocean", { music: "bluegrass, indie", movies: "Into the Wild", tv: "nature docs", books: "trail guides", heroes: "park rangers", general: "hiking, camping, photos" }, "Trail runner. I'll show you the best sunset spot.", "Hiking crew"],
+  ["u_sam", "sammy_sunshine", "Sam", "he/they", "2003-06-21", "Denver", "CO", "hiking >>> everything", "outdoorsy", "🏔️", "green", { music: "bluegrass, indie", movies: "Into the Wild", tv: "nature docs", books: "trail guides", heroes: "park rangers", general: "hiking, camping, photos" }, "Trail runner. I'll show you the best sunset spot.", "Hiking crew"],
   ["u_nia", "nia_nextlevel", "Nia", "she/her", "1999-04-04", "Houston", "TX", "promoted!!! celebrating all week", "excited", "🎉", "bubblegum", { music: "R&B, Afrobeats, pop", movies: "Black Panther, Legally Blonde", tv: "makeover shows", books: "self-help (don't judge)", heroes: "Michelle", general: "fashion, brunch, salsa dancing" }, "Marketing girlie. Brunch is my cardio.", "Brunch friends"],
 ];
 
@@ -95,7 +95,7 @@ export function buildSeed() {
     });
   });
   bands.forEach(([id, handle, name, genre, label, city, region, headline, about, members, act = "band"], i) => {
-    const preset = ["rave", "midnight", "skate", "glitter", "bubblegum", "ocean", "rave", "midnight"][i];
+    const preset = ["rave", "midnight", "skate", "glitter", "purple", "teal", "rave", "black"][i];
     users[id] = blankUser({
       id, handle, name, kind: "band", city, region, headline, aboutMe: about, mood: "rockin", moodFace: "🎸", onNow: i === 0,
       views: 2000 + i * 3333, joined: now - (200 + i * 40 - (i > 3 ? 150 : 0)) * D, lastLogin: now - i * 5 * H,

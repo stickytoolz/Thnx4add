@@ -33,7 +33,31 @@ const base = {
   border: "solid", radius: 14, effect: "none", banner: "#ff2e88",
 };
 
+/** A plain, solid-color starter: one color for the background and banner, simple boxes, no pattern. */
+const solid = (name, bg, banner, heading, link, dark = false) => ({
+  name, group: "plain", bg, pattern: "none", patternColor: bg,
+  panel: dark ? "#1b1d22" : "#ffffff", panelAlpha: 100, text: dark ? "#e9eaee" : "#222428",
+  heading, link, accent: "#ffffff", font: "clean", headFont: "clean", border: "solid", radius: 6, effect: "none", banner,
+});
+
+export const DEFAULT_PRESET = "classic";
+
 export const PRESETS = {
+  // plain colors: simple, solid, good for anyone
+  classic: solid("Classic", "#e9ebef", "#2b2f36", "#2b2f36", "#1f5fbf"),
+  white: solid("White", "#ffffff", "#4a4f57", "#2b2f36", "#1f5fbf"),
+  black: solid("Black", "#0d0d0f", "#000000", "#ffffff", "#8ab4ff", true),
+  charcoal: solid("Charcoal", "#2b2f36", "#16181c", "#e9eaee", "#9cc3ff", true),
+  navy: solid("Navy", "#13294b", "#0b1a33", "#13294b", "#1f5fbf"),
+  red: solid("Red", "#9b1c1c", "#7a1414", "#9b1c1c", "#b42318"),
+  green: solid("Forest Green", "#1e4d2b", "#163a20", "#1e4d2b", "#2f7d46"),
+  blue: solid("Sky Blue", "#7fb8e6", "#2f78b5", "#235d8c", "#1f5fbf"),
+  teal: solid("Teal", "#0f6b6b", "#0b5050", "#0f6b6b", "#0f7d7d"),
+  purple: solid("Purple", "#4b2a7a", "#3a1f60", "#4b2a7a", "#6b3fb0"),
+  orange: solid("Orange", "#e0701a", "#b85810", "#b85810", "#1f5fbf"),
+  tan: solid("Tan", "#d8c7a8", "#7a5a36", "#5a4026", "#7a3e12"),
+  pink: solid("Pink", "#f4a7c4", "#c2457a", "#a8335f", "#7a2a9a"),
+  // fun themes
   bubblegum: { name: "Bubblegum", ...base },
   midnight: { name: "Midnight Emo", bg: "#0c0a12", pattern: "stripes", patternColor: "#1c1726", panel: "#15121d", panelAlpha: 94, text: "#e8e2f0", heading: "#ff3355", link: "#ff8fa3", accent: "#ff3355", font: "clean", headFont: "type", border: "dashed", radius: 0, effect: "shadow", banner: "#2a0a14" },
   skate: { name: "Skate Shop", bg: "#2d3a2b", pattern: "checker", patternColor: "#253023", panel: "#f4efe0", panelAlpha: 96, text: "#1c1c1c", heading: "#d84a1b", link: "#1b6bd8", accent: "#ffd23d", font: "clean", headFont: "impact", border: "solid", radius: 4, effect: "none", banner: "#d84a1b" },
@@ -42,14 +66,14 @@ export const PRESETS = {
   ocean: { name: "Beach Day", bg: "#bff0ff", pattern: "zigzag", patternColor: "#a3e4f7", panel: "#ffffff", panelAlpha: 90, text: "#123040", heading: "#0a7ac0", link: "#e06a00", accent: "#ffcf5a", font: "rounded", headFont: "rounded", border: "solid", radius: 18, effect: "none", banner: "#18a6d6" },
   rainbow: { name: "Rainbow Brain", bg: "#fffbe6", pattern: "plaid", patternColor: "#ffe9a8", panel: "#ffffff", panelAlpha: 94, text: "#2a2a2a", heading: "#e0215a", link: "#2161e0", accent: "#22c55e", font: "rounded", headFont: "impact", border: "double", radius: 8, effect: "rainbow", banner: "#ff7a1a" },
   library: { name: "Old Library", bg: "#3b2a1e", pattern: "none", patternColor: "#000000", panel: "#f5ead2", panelAlpha: 97, text: "#2b1d12", heading: "#7a2a12", link: "#245a3a", accent: "#c9a14a", font: "serif", headFont: "serif", border: "double", radius: 2, effect: "none", banner: "#5a3a22" },
-  plain: { name: "Plain Page", bg: "#f2f2f5", pattern: "none", patternColor: "#000000", panel: "#ffffff", panelAlpha: 100, text: "#222222", heading: "#333366", link: "#2f5bd8", accent: "#2f5bd8", font: "clean", headFont: "clean", border: "solid", radius: 8, effect: "none", banner: "#5a5a7a" },
+  plain: { name: "Soft Gray", bg: "#f2f2f5", pattern: "none", patternColor: "#000000", panel: "#ffffff", panelAlpha: 100, text: "#222222", heading: "#333366", link: "#2f5bd8", accent: "#2f5bd8", font: "clean", headFont: "clean", border: "solid", radius: 8, effect: "none", banner: "#5a5a7a" },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Cleans up theme settings so only allowed values get through. */
 export function cleanTheme(t) {
-  const d = PRESETS.bubblegum;
+  const d = PRESETS[DEFAULT_PRESET];
   const out = {};
   for (const k of ["bg", "patternColor", "panel", "text", "heading", "link", "accent", "banner"]) out[k] = HEX.test(t?.[k]) ? t[k] : d[k];
   out.pattern = PATTERNS[t?.pattern] ? t.pattern : d.pattern;

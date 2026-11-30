@@ -4,7 +4,7 @@ import { logoMark } from "./art.js";
 import * as S from "./store.js";
 import * as T from "./tunes.js";
 import { blankUser, MASCOT_ID } from "./seed.js";
-import { PRESETS } from "./themes.js";
+import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
 import { box, pic, nameLink, personCard } from "./ui.js";
@@ -201,7 +201,7 @@ function signUpPage(root, _p, query) {
       id: uid("u_"), handle, name, kind, email: f.email.value.trim(), pw: await S.hashPw(f.pw.value),
       birthday: f.birthday.value, city: f.city.value.trim(), joined: Date.now(), lastLogin: Date.now(),
       headline: kind === "band" ? (f.act.value === "dj" ? "first mix up soon" : f.act.value === "artist" ? "new music coming!!" : "new band, who dis") : "new here!! add me", mood: "excited", moodFace: "🤩",
-      theme: { ...PRESETS.bubblegum, preset: "bubblegum" },
+      theme: { ...PRESETS[DEFAULT_PRESET], preset: DEFAULT_PRESET },
       band: kind === "band" ? { act: ["band", "artist", "dj"].includes(f.act.value) ? f.act.value : "band", genre: "", label: "Unsigned", members: "", songs: [{ name: f.act.value === "dj" ? "Demo Mix" : "Demo Song", seed: handle + "0", plays: 0 }], playsToday: 0, shows: [] } : null,
     });
     const d = S.data();

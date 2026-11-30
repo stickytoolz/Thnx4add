@@ -304,6 +304,9 @@ code { background: #f3ecff; padding: 0 4px; border-radius: 4px; font-size: .9em;
 .preset { display: flex; flex-direction: column; gap: 4px; align-items: stretch; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 6px; font-weight: 700; font-size: .82rem; cursor: pointer; }
 .preset span { height: 34px; border-radius: 8px; border: 2px solid var(--ink); background: linear-gradient(135deg, var(--a) 0 45%, var(--b) 45% 70%, var(--c) 70%); }
 .preset:hover { background: var(--lime); }
+.preset.plain span { background: linear-gradient(180deg, var(--a) 0 60%, var(--c) 60%); }
+.preset-head { font-size: .85rem; margin: 4px 0 8px; }
+.preset-head + .presets + .preset-head { margin-top: 16px; }
 .colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .form .color { display: flex; flex-direction: column; align-items: center; font-size: .78rem; gap: 2px; }
 .color input { width: 100%; height: 38px; border: 2px solid var(--ink); border-radius: 10px; padding: 2px; background: #fff; cursor: pointer; }
