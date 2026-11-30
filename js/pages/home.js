@@ -5,6 +5,7 @@ import { box, pic, nameLink, personCard, needSignIn, empty, link, isMusic } from
 import { render } from "../app.js";
 import { signOf, horoscope, whoViewedBox } from "../era.js";
 import { topDrama, badgesHtml, topSpots } from "../drama.js";
+import { importBox, runImport, dismissImport } from "../importold.js";
 
 export function homePage(root) {
   const m = S.me();
@@ -62,6 +63,7 @@ export function homePage(root) {
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
       <div class="home-main">
+        ${importBox()}
         ${alerts.length ? `<section class="alerts">${alerts.map((a) => `<div class="alert">${a}</div>`).join("")}</section>` : ""}
         ${box("Top 7", `${badgesHtml(m.id, { you: true }) || `<p class="tiny">You're in <b>${spots.length}</b> people's Top friends.</p>`}
           ${drama.length ? `<ul class="drama">${drama.map((x) => `<li>${x.text} <span class="tiny">${ago(x.ts)}</span></li>`).join("")}</ul>` : `<p class="tiny">Nothing new yet… check back later 👀</p>`}
@@ -76,6 +78,8 @@ export function homePage(root) {
     </div>
   </div>`;
 
+  root.querySelector("[data-act=import]")?.addEventListener("click", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
+  root.querySelector("[data-act=noimport]")?.addEventListener("click", () => { dismissImport(); render(); });
   root.querySelector("#status").addEventListener("submit", (e) => {
     e.preventDefault();
     m.status = e.target.s.value.trim().slice(0, 140);

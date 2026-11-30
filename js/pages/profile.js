@@ -13,6 +13,7 @@ import { renderAboutCode, sparkleCursor, stopSparkles } from "../aboutcode.js";
 import { videoCard, wireVideos } from "../videos.js";
 import { chatWith } from "../chat.js";
 import { badgesHtml, rating, rate } from "../drama.js";
+import { importBox, runImport, dismissImport } from "../importold.js";
 
 const viewed = new Set();
 
@@ -186,7 +187,7 @@ export function profilePage(root, [handle]) {
       ${m && (friend || isMe) && !isMe ? commentForm(u) : !m ? `<p class="tiny"><a href="#/signin">Sign in</a> to leave a comment.</p>` : !isMe ? `<p class="tiny">Add ${esc(u.name)} as a friend to leave a comment.</p>` : ""}
       <ul class="comments">${shown.map((c) => commentHtml(c, m, u)).join("") || `<li>${empty("No comments yet. Be the first!")}</li>`}</ul>`, "wall")}`;
 
-  root.innerHTML = `<div class="profile">${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
+  root.innerHTML = `<div class="profile">${isMe ? importBox() : ""}${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
 
   extras(root, u);
   root.querySelectorAll("[data-code]").forEach((el) => renderAboutCode(el, u[el.dataset.code]));
@@ -232,6 +233,8 @@ export function profilePage(root, [handle]) {
     go("/home");
   });
   act("chat", () => chatWith(u.id));
+  act("import", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
+  act("noimport", () => { dismissImport(); render(); });
   root.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => {
     S.rate(u, Number(b.dataset.rate));
     toast(`You rated ${u.name}'s page a ${b.dataset.rate}!`);
