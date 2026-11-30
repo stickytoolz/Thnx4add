@@ -135,7 +135,7 @@ export function editPage(root) {
   f.song.addEventListener("change", () => {
     const file = f.song.files[0];
     if (!file) return;
-    if (file.size > 1.5 * 1024 * 1024) return toast("That song is too big for the demo. Try one under 1.5 MB.");
+    if (file.size > 1.5 * 1024 * 1024) return toast("That song is too big for now. Try one under 1.5 MB.");
     const r = new FileReader();
     r.onload = () => {
       m.track = { seed: m.handle, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), by: m.name, file: r.result };
@@ -407,7 +407,7 @@ export function settingsPage(root) {
     ${box("Account", `<p>Page address: <b>thnx4add.com/${esc(m.handle)}</b><br>Member since ${fmtDate(m.joined)}</p>
       ${m.pw ? "" : `<p class="tiny">You're looking around as a pretend person. Make your own page to keep your stuff.</p>`}
       <button class="btn btn-ghost" data-act="delete">${m.pw ? "Delete my page" : "Stop being this pretend person"}</button>`)}
-    ${box("Demo", `<p class="tiny">Everything here is stored only in this browser. Reset puts the demo back to the start.</p><button class="btn btn-ghost" data-act="reset">Reset the demo</button>`)}
+    ${box("Start over", `<p class="tiny">Your page is saved on this device for now. Starting over wipes it and brings back the example people.</p><button class="btn btn-ghost" data-act="reset">Start over</button>`)}
   </div>`;
   root.querySelector("#pf").addEventListener("submit", (e) => {
     e.preventDefault();

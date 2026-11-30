@@ -167,7 +167,7 @@ function landingPage(root) {
         <p class="hero-sub">Your page. Your people. Your song.</p>
         <p class="lead">Make a page that's 100% you: glittery layouts, a Page Track, your Top 7, and a wall full of comments from friends.</p>
         <p><a class="btn btn-big" href="#/signup">Make my page, it's free</a> <a class="btn btn-big btn-alt" href="#/browse">Look around</a></p>
-        <p class="tiny">This is a <b>demo</b>: everyone here is made up, and nothing leaves your browser.</p>
+        <p class="tiny">Early preview: the people here are made-up examples, and your page is saved on this device for now.</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="sticker-stack"><span class="sticker st-glitter">thnx 4 the add!</span><span class="sticker st-pop">HIII!!</span><span class="sticker st-neon">Top 7 💖</span></div>
@@ -199,7 +199,7 @@ function signUpPage(root, _p, query) {
       <label>Display name<input name="name" maxlength="40" required autocomplete="nickname"></label>
       <label>Page address <span class="hint">letters, numbers, dots and underscores</span>
         <div class="addr"><span>thnx4add.com/</span><input name="handle" maxlength="24" required autocapitalize="off" spellcheck="false"></div></label>
-      <label>Email <span class="hint">(demo only, nothing is sent)</span><input name="email" type="email" autocomplete="email"></label>
+      <label>Email <span class="hint">(saved on this device only for now, nothing is sent)</span><input name="email" type="email" autocomplete="email"></label>
       <label>Password<input name="pw" type="password" minlength="6" required autocomplete="new-password"></label>
       <div class="row2">
         <label>Birthday<input name="birthday" type="date"></label>
@@ -255,7 +255,7 @@ function signUpPage(root, _p, query) {
     // a couple of pretend people want to add you
     ["u_jade", "u_priya"].forEach((from, i) => d.requests.push({ id: uid("rq"), from, to: u.id, ts: Date.now() - i * 60000, note: i ? "love ur name!" : "hiii add me back!!" }));
     S.signInAs(u.id);
-    toast("Your page is live (in this demo)! 🎉");
+    toast("Your page is up! 🎉");
     go("/u/" + handle);
   });
 }
@@ -315,10 +315,10 @@ if (classicBtn) {
 
 // Demo banner
 document.getElementById("demo-reset")?.addEventListener("click", () => {
-  if (!confirm("Reset the demo? Everything you made in this browser will be wiped.")) return;
+  if (!confirm("Start over? Everything you made on this device will be wiped.")) return;
   T.stop();
   S.resetDemo();
-  toast("Demo reset.");
+  toast("Fresh start!");
   go("/");
 });
 startEra();

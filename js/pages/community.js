@@ -25,7 +25,7 @@ export function videosPage(root, _p, query) {
           <label>Title<input name="title" maxlength="80" required></label>
           <p class="tiny">Only add videos you made or that are fine to share. The video plays in YouTube's own player.</p>
           <button class="btn">Add video</button></form>`) : box("Add a video", `<p><a href="#/signin">Sign in</a> to add your videos.</p>`)}
-        ${box("Demo videos", `<p class="tiny">The videos in this demo are little moving pictures made by the site, each with an original tune. Press play!</p>`)}
+        ${box("Example videos", `<p class="tiny">The example videos here are little moving pictures made by the site, each with an original tune. Press play!</p>`)}
       </div>
     </div></div>`;
   wireVideos(root);
@@ -58,7 +58,7 @@ export function invitePage(root) {
     ${m ? box("Send invites", `<form class="form" id="inv">
       <label>Their email addresses <span class="hint">(up to 10, separated by commas)</span><textarea name="emails" rows="3" spellcheck="false" placeholder="friend@example.com, bestie@example.com"></textarea></label>
       <label>Add a note<textarea name="note" rows="3" maxlength="300">hey!! I made a page on thnx4add, come add me!! thnx4add.com/${esc(m.handle)}</textarea></label>
-      <p class="tiny"><b>Demo:</b> no emails are actually sent, and the addresses stay in this browser.</p>
+      <p class="tiny"><b>Coming soon:</b> invite emails aren't sent yet, and the addresses stay on this device.</p>
       <button class="btn">Send invites</button></form>`) : box("Send invites", `<p><a href="#/signin">Sign in</a> or <a href="#/signup">make a page</a> to invite friends.</p>`)}
     ${m ? box("Share your link instead", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><p class="tiny">Text it, post it, put it in your away message.</p><button class="btn btn-small btn-alt" data-act="copy">Copy my link</button>`) : ""}
     ${sent.length ? box(`Invites you sent (${sent.length})`, `<ul class="plain">${sent.map((x) => `<li>✉ ${esc(x.email)} <span class="tiny">${ago(x.ts)} · waiting</span></li>`).join("")}</ul>`) : ""}
@@ -71,7 +71,7 @@ export function invitePage(root) {
     d.invites = d.invites || [];
     good.forEach((email) => d.invites.push({ id: uid("iv"), by: m.id, email, ts: Date.now() }));
     S.save();
-    toast(`${good.length} invite${good.length > 1 ? "s" : ""} sent! (pretend: this is a demo)`);
+    toast(`${good.length} invite${good.length > 1 ? "s" : ""} saved! (emails go out once sharing is ready)`);
     render();
   });
   root.querySelector("[data-act=copy]")?.addEventListener("click", () => {
@@ -165,7 +165,7 @@ export function classifiedsPage(root, _p, query) {
   const catName = (k) => CL_CATS.find(([x]) => x === k)?.[1] || k;
   root.innerHTML = `<div class="page">
     <h1 class="page-title">Classifieds</h1>
-    <p class="lead">Jobs, rides, roommates, band members, stuff for sale. <span class="tiny">(Demo: all ads are pretend.)</span></p>
+    <p class="lead">Jobs, rides, roommates, band members, stuff for sale. <span class="tiny">(The ads here now are made-up examples.)</span></p>
     <div class="subtabs"><a href="#/classifieds" class="${!c ? "on" : ""}">All</a>${CL_CATS.map(([k, l]) => `<a href="#/classifieds?c=${k}" class="${c === k ? "on" : ""}">${l}</a>`).join("")}</div>
     <div class="cols-2 wide-left">
       ${box(`${list.length} ad${list.length === 1 ? "" : "s"}`, list.length ? `<ul class="ad-list">${list.map((x) => { const u = S.user(x.by); return `<li><div class="ad-top"><b class="ad-title">${esc(x.title)}</b> <span class="tag">${esc(catName(x.cat))}</span></div><p>${escLines(x.body)}</p><div class="tiny">📍 ${esc(x.where || "")} · posted ${ago(x.ts)} by ${nameLink(u)}</div>

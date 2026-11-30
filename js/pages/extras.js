@@ -181,7 +181,7 @@ export function picsPage(root, [handle], query) {
       S.add("photos", { id: uid("ph"), by: m.id, album: f.album.value.trim().slice(0, 30) || "Random Pics", src, caption: f.cap.value.trim().slice(0, 80), ts: Date.now(), comments: [] });
       toast("Pic added!");
       render();
-    } catch (err) { toast(err.message || "Couldn't add that pic (the demo's storage may be full)."); }
+    } catch (err) { toast(err.message || "Couldn't add that pic (this device's storage may be full)."); }
   });
   root.querySelector("[data-act=default]")?.addEventListener("click", async () => {
     const src = photoSrc(open);
@@ -225,12 +225,12 @@ export function picsPage(root, [handle], query) {
 export function aboutPage(root) {
   root.innerHTML = `<div class="page narrow">
     <div class="about-head">${logoMark(64)}<h1 class="page-title">About Thnx4Add</h1></div>
-    ${box("What is this?", `<p>Thnx4Add is a place to make a page that's all you: your own layout, your own song, your Top friends, and a wall your friends can sign. It's a love letter to the early days of social pages, built new from scratch.</p><p><b>This is a demo.</b> The people here are made up, and everything you do stays in your browser.</p>`)}
+    ${box("What is this?", `<p>Thnx4Add is a place to make a page that's all you: your own layout, your own song, your Top friends, and a wall your friends can sign. It's a love letter to the early days of social pages, built new from scratch.</p><p><b>This is an early preview.</b> The people here are made-up examples, and the page you make is saved on this device for now. Sharing with real friends is coming soon.</p>`)}
     ${box("Made fresh, not copied", `<ul class="plain checks">
       <li>Our own name, logo, colors and page design.</li>
       <li>Our own words for things: Blasts, Props, Fresh Faces, Page Track, Layout codes.</li>
-      <li>Every song in the demo is an original tune made by the site's code.</li>
-      <li>Every picture in the demo is drawn by the site's code.</li>
+      <li>Every example song is an original tune made by the site's code.</li>
+      <li>Every example picture is drawn by the site's code.</li>
       <li>Addie, our mascot, is a made-up character, not a real person.</li>
     </ul>`)}
     ${box("Safety", `<ul class="plain checks">

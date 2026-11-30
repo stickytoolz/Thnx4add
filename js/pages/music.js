@@ -51,7 +51,7 @@ export function musicPage(root, _p, query) {
       <div>
         <h1 class="page-title">thnx<em>4</em>add <span class="hl">Music</span></h1>
         <p class="lead">Find your next favorite band, artist or DJ. Hit play, then add a song to your page.</p>
-        <p class="tiny">Every song in this demo is an original tune made by the site's own code.</p>
+        <p class="tiny">Example songs here are original tunes made by the site's own code.</p>
       </div>
       <form class="music-search" role="search"><input name="q" value="${esc(query.get("q") || "")}" placeholder="Search music…" aria-label="Search music"><button class="btn btn-small">Find</button></form>
     </section>
