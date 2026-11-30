@@ -57,6 +57,8 @@ const bands = [
   ["u_djvelvet", "djvelvetnight", "DJ Velvet Night", "House", "Unsigned", "Chicago", "IL", "late night set tonight", "Deep house for the 2am crowd. Slow builds, big drops.", "Velvet — decks & samples", "dj"],
 ];
 
+const GLITTER_IDS = ["g_thnx", "g_hi", "g_friday", "g_weekend", "g_miss", "g_love", "g_bday", "g_top8", "g_cb", "g_rawr", "g_bff", "g_party", "g_hugs"];
+
 const DJ_MIXES = ["Friday Night Mix Vol. 3", "Mall Food Court Mashup", "Sneaker Squeak Remix", "2AM Bus Ride Mix", "Velvet Rope (Extended)", "Glow Stick Diaries"];
 
 /** Ids of music pages, so older saved demos can pick up ones added later. */
@@ -94,6 +96,12 @@ export function buildSeed() {
       theme: { ...PRESETS[preset], preset },
     });
   });
+  // a couple of people decorated their About Me with code, 2006 style
+  users.u_jade.aboutMe = '<center><glitter><font size="6">~*~ JaDe ~*~</font></glitter></center>\n<marquee>welcome 2 my page!!! leave a comment or else lol</marquee>\nTheater kid turned barista. I collect <b>glitter pens</b> and <i>bad decisions</i>.\n\n<blink>If you don\'t comment back I WILL notice</blink> <rainbow>xoxo</rainbow>';
+  users.u_jade.sparkleCursor = true;
+  users.u_kira.aboutMe = '<center><font size="5" color="#b14cff">✧ kira ✧</font></center>\nDraws cute things. Takes commissions.\n<marquee direction="right">spooky season is all year 👻👻👻</marquee>';
+  users.u_kira.sparkleCursor = true;
+
   bands.forEach(([id, handle, name, genre, label, city, region, headline, about, members, act = "band"], i) => {
     const preset = ["rave", "midnight", "skate", "glitter", "purple", "teal", "rave", "black"][i];
     users[id] = blankUser({
@@ -138,7 +146,8 @@ export function buildSeed() {
   ids.forEach((id, i) => {
     friends[id].forEach((f, k) => {
       if (k > 4) return;
-      comments.push({ id: "cm_s" + n, on: id, from: f, ts: now - (n % 40) * 5 * H - k * H, text: lines[(i + k) % lines.length], sticker: stickers[(i + k * 2) % stickers.length], approved: true });
+      const gr = (i + k) % 4 === 1 ? GLITTER_IDS[(i * 3 + k) % GLITTER_IDS.length] : "";
+      comments.push({ id: "cm_s" + n, on: id, from: f, ts: now - (n % 40) * 5 * H - k * H, text: lines[(i + k) % lines.length], sticker: gr ? "" : stickers[(i + k * 2) % stickers.length], graphic: gr, approved: true });
       n++;
     });
   });
@@ -180,5 +189,13 @@ export function buildSeed() {
     { id: "ml_seed", from: MASCOT_ID, to: "*new*", ts: now, subject: "Welcome to thnx4add!", body: "Hey! I'm Addie.\n\nThings to try first:\n• Change your Layout (it's the best part)\n• Pick your Top 8\n• Leave a comment on someone's page\n• Post a Blast to all your friends\n\nThnx 4 the add!", read: false, delFrom: false, delTo: false },
   ];
 
-  return { v: 1, users, friends, requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
+  const videos = [];
+  Object.values(users).filter((u) => u.kind === "band").forEach((b, i) => {
+    b.band.songs.slice(0, 2).forEach((sg, k) => videos.push({ id: `vd_${b.id}_${k}`, by: b.id, kind: "gen", seed: sg.seed, style: ["bars", "rings", "waves", "stars"][(i + k) % 4], title: `${sg.name} (${k ? "live" : "official video"})`, ts: now - (i * 3 + k + 1) * D, views: 400 + ((i + 2) * (k + 5) * 911) % 9000 }));
+  });
+  [["u_marcus", "Saturday skate sesh edit", "waves"], ["u_kira", "speedpaint: spooky cat", "stars"], ["u_priya", "making a layout in 60 seconds", "bars"], ["u_dev", "Thursday night radio set", "rings"], ["u_sam", "sunset hike timelapse", "waves"]].forEach(([by, title, style], k) => {
+    if (users[by]) videos.push({ id: `vd_${by}`, by, kind: "gen", seed: by + "vid", style, title, ts: now - (k + 2) * 11 * H, views: 120 + k * 377 });
+  });
+
+  return { v: 1, users, friends, videos, requests: [], comments, blasts, posts, photos, groups, events, mail, session: { me: null } };
 }

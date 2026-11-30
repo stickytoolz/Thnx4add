@@ -8,6 +8,9 @@ import { applyCustomCode, sceneHtml } from "../customcode.js";
 import { embedHtml } from "../musiclinks.js";
 import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc, ACTS, actOf, songChips, bigPlayer } from "../ui.js";
 import { render, go, pretendReply } from "../app.js";
+import { GRAPHICS, glitterImg, glitterSrc } from "../glitter.js";
+import { renderAboutCode, sparkleCursor, stopSparkles } from "../aboutcode.js";
+import { videoCard, wireVideos } from "../videos.js";
 
 const viewed = new Set();
 
@@ -54,7 +57,7 @@ function commentHtml(c, m, owner, compact = false) {
   return `<li class="comment ${c.approved === false ? "pending" : ""}" data-id="${c.id}">
     <div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div>
     <div class="c-body"><div class="c-meta">${ago(c.ts)}${c.approved === false ? ' · <b>waiting for OK</b>' : ""}</div>
-      ${c.sticker ? sticker(c.sticker) : ""}${c.text ? `<p>${escLines(c.text)}</p>` : ""}
+      ${c.graphic ? glitterImg(c.graphic) : ""}${c.sticker ? sticker(c.sticker) : ""}${c.text ? `<p>${escLines(c.text)}</p>` : ""}
       <div class="c-acts">${!compact && m && f && m.id !== f.id ? `<a href="${link(f)}">Comment back</a>` : ""}
       ${c.approved === false && m?.id === owner.id ? `<button class="link-btn" data-approve="${c.id}">Approve</button>` : ""}
       ${canDelete ? `<button class="link-btn" data-del="${c.id}">Delete</button>` : ""}</div></div></li>`;
@@ -66,6 +69,10 @@ function commentForm(u) {
     <div class="sticker-pick" role="group" aria-label="Add a sticker"><span class="tiny">Add a sticker:</span>
       ${STICKERS.map((s) => `<label><input type="radio" name="st" value="${s.id}">${sticker(s.id)}</label>`).join("")}
       <label><input type="radio" name="st" value="" checked><span class="tiny">none</span></label></div>
+    <details class="gl-pick"><summary>✨ Add a glitter picture</summary><div class="gl-grid" role="group" aria-label="Glitter pictures">
+      <label class="gl-none"><input type="radio" name="gr" value="" checked><span>no picture</span></label>
+      ${GRAPHICS.map((g) => `<label><input type="radio" name="gr" value="${g.id}"><img src="${glitterSrc(g.id)}" alt="${esc(g.text)}" width="120" height="60" loading="lazy"></label>`).join("")}
+    </div></details>
     <button class="btn">Post comment</button></form>`;
 }
 
@@ -74,8 +81,9 @@ function wireComments(root, m, u) {
     e.preventDefault();
     const t = e.target.t.value.trim();
     const st = e.target.st.value;
-    if (!t && !st) return toast("Write something or pick a sticker.");
-    const c = S.addComment(u.id, m.id, t, st);
+    const gr = e.target.gr?.value || "";
+    if (!t && !st && !gr) return toast("Write something, or pick a sticker or glitter picture.");
+    const c = S.addComment(u.id, m.id, t, st, gr);
     toast(c.approved === false ? `Sent! ${u.name} has to OK it first.` : "Comment posted!");
     render();
   });
@@ -113,6 +121,7 @@ export function profilePage(root, [handle]) {
   const posts = S.data().posts.filter((p) => p.by === u.id).sort((a, b) => b.ts - a.ts);
   const pics = S.data().photos.filter((p) => p.by === u.id);
   const groups = S.data().groups.filter((g) => g.members.includes(u.id));
+  const vids = (S.data().videos || []).filter((v) => v.by === u.id).sort((a, b) => b.ts - a.ts);
   const isFav = m?.favorites?.includes(u.id);
   const band = u.kind === "band" ? u.band : null;
   const actInfo = band ? ACTS[actOf(u)] : null;
@@ -153,11 +162,12 @@ export function profilePage(root, [handle]) {
   const mainCol = locked
     ? box("This page is private", `<p>${esc(u.name)} only shows their full page to friends. Send an add to see more!</p>`)
     : `
-    ${box(band ? actInfo.about : `About ${esc(u.name)}`, `<div class="blurb">${escLines(u.aboutMe) || empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>
-      ${band ? `<h3>${actInfo.members}</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3><div class="blurb">${escLines(u.wantToMeet) || empty("Anyone!")}</div>`}`)}
+    ${box(band ? actInfo.about : `About ${esc(u.name)}`, `${u.aboutMe ? `<div class="blurb about-code" data-code="aboutMe"></div>` : `<div class="blurb">${empty(isMe ? `Tell people about yourself on <a href="#/edit">Edit my page</a>.` : "Nothing here yet.")}</div>`}
+      ${band ? `<h3>${actInfo.members}</h3><p>${escLines(band.members) || "—"}</p>` : `<h3>Looking to meet</h3>${u.wantToMeet ? `<div class="blurb about-code" data-code="wantToMeet"></div>` : `<div class="blurb">${empty("Anyone!")}</div>`}`}`)}
     ${band ? box("Upcoming Shows", band.shows.length ? `<table class="shows">${band.shows.sort((a, b) => a.date - b.date).map((s) => `<tr><td class="show-date">${fmtDate(s.date)}</td><td><b>${esc(s.venue)}</b><br><span class="tiny">${esc(s.city)}</span></td></tr>`).join("")}</table>` : empty("No shows booked yet.")) : ""}
     ${box(`${esc(u.name)}'s Top ${u.topCount}`, top.length ? `<div class="grid-people top-grid">${top.map((f) => personCard(f)).join("")}</div>` : empty(isMe ? `<a href="#/top">Pick your Top ${u.topCount}</a>` : "No one picked yet."), "", `<span class="tiny">${esc(u.name)} has <a href="#/u/${h}/friends"><b>${num(friends.length)}</b> friends</a>${isMe ? ` · <a href="#/top">edit</a>` : ""}</span>`)}
     ${posts[0] ? box("Latest blog post", `<a href="#/post/${posts[0].id}" class="blog-title">${esc(posts[0].title)}</a> <span class="tiny">${ago(posts[0].ts)}</span><p>${escLines(posts[0].body.slice(0, 220))}${posts[0].body.length > 220 ? "…" : ""}</p><a href="#/u/${h}/blog" class="tiny">See all posts</a>`) : ""}
+    ${vids.length || isMe ? box("Videos", vids.length ? `<div class="vid-grid">${vids.slice(0, 2).map((v) => videoCard(v, { withBy: false })).join("")}</div>` : empty("No videos yet."), "", `<a class="tiny" href="#/videos?by=${h}">${isMe ? "Add / see all" : `See all (${vids.length})`}</a>`) : ""}
     ${pics.length ? box("Pics", `<div class="pic-strip">${pics.slice(0, 5).map((p) => `<a href="#/u/${h}/pics"><img src="${photoSrc(p)}" alt="${esc(p.caption)}" loading="lazy"></a>`).join("")}</div>`) : ""}
     ${box("Comment Wall", `
       <p class="tiny">Showing ${shown.length} of ${num(comments.length)} comments · <a href="#/u/${h}/comments">See all</a></p>
@@ -167,6 +177,9 @@ export function profilePage(root, [handle]) {
   root.innerHTML = `<div class="profile">${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
 
   extras(root, u);
+  root.querySelectorAll("[data-code]").forEach((el) => renderAboutCode(el, u[el.dataset.code]));
+  wireVideos(root);
+  if (u.sparkleCursor) sparkleCursor(root.querySelector(".profile"));
   wirePlayers(root, (owner, key) => {
     if (owner?.band) {
       owner.band.playsToday++;

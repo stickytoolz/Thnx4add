@@ -7,6 +7,7 @@ import { classicOn, setClassic } from "../era.js";
 import { PRESETS, FONTS, PATTERNS, BORDERS, EFFECTS, applyTheme, cleanTheme, themeToCode, codeToTheme } from "../themes.js";
 import { TRACK_NAMES } from "../tunes.js";
 import { parseMusicLink, embedHtml, SERVICES } from "../musiclinks.js";
+import { SNIPPETS } from "../aboutcode.js";
 import { box, pic, needSignIn, picOf, player, wirePlayers, trackKey, personCard } from "../ui.js";
 import { render, go } from "../app.js";
 
@@ -62,7 +63,12 @@ export function editPage(root) {
       </div>
       <div>
         ${box(band ? "About the music" : "About me", `
-          ${area(band ? "About you / the band" : "About me", "aboutMe", m.aboutMe, 6)}
+          ${area(band ? "About you / the band" : "About me", "aboutMe", m.aboutMe, 8, 8000)}
+          <details class="flair"><summary>✨ Add some flair (code you can use)</summary>
+            <p class="tiny">Tap a button to add it to your About Me, then change the words. You can also paste simple HTML like <code>&lt;b&gt;</code>, <code>&lt;font color&gt;</code>, <code>&lt;marquee&gt;</code> and <code>&lt;center&gt;</code>. Pictures need an https link. Put a YouTube link on its own line to show the video. Anything unsafe is removed automatically.</p>
+            <div class="flair-btns">${SNIPPETS.map(([l], i) => `<button type="button" class="btn btn-tiny btn-alt" data-snip="${i}">${esc(l)}</button>`).join("")}</div>
+          </details>
+          <label class="check"><input type="checkbox" name="sparkle" ${m.sparkleCursor ? "checked" : ""}> Sparkles follow the mouse on my page</label>
           ${band ? area("Members (who plays what)", "members", m.band.members, 3, 400) : area("Looking to meet", "wantToMeet", m.wantToMeet, 3, 600)}`)}
         ${band ? box("Music info", `
           <label>This page is for<select name="act">${[["band", "A band"], ["artist", "A solo artist"], ["dj", "A DJ"]].map(([k, l]) => `<option value="${k}" ${(m.band.act || "band") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -142,6 +148,14 @@ export function editPage(root) {
     render();
   });
 
+  root.querySelectorAll("[data-snip]").forEach((b) => b.addEventListener("click", () => {
+    const ta = f.aboutMe;
+    const snip = SNIPPETS[Number(b.dataset.snip)][1];
+    const at = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, at) + (at && ta.value[at - 1] !== "\n" ? "\n" : "") + snip + "\n" + ta.value.slice(at);
+    ta.focus();
+  }));
+
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const v = (n) => (f[n]?.value ?? "").trim();
@@ -155,7 +169,8 @@ export function editPage(root) {
     const picked = f.querySelector("input[name=mood]:checked");
     if (own) { m.mood = own.slice(0, 24); m.moodFace = "💭"; }
     else if (picked) { m.mood = picked.value; m.moodFace = picked.dataset.face; }
-    m.aboutMe = v("aboutMe").slice(0, 2000);
+    m.aboutMe = v("aboutMe").slice(0, 8000);
+    m.sparkleCursor = f.sparkle.checked;
     m.autoplayOff = !f.autoplay.checked;
     const srcPick = f.tsrc.value;
     if (srcPick === "link") {

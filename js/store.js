@@ -141,11 +141,11 @@ export function commentsOn(id, { includeHidden = false } = {}) {
   return data().comments.filter((c) => c.on === id && (includeHidden || c.approved !== false)).sort((a, b) => b.ts - a.ts);
 }
 
-export function addComment(on, from, text, sticker = "") {
+export function addComment(on, from, text, sticker = "", graphic = "") {
   const target = user(on);
   const c = {
     id: uid("cm"), on, from, ts: Date.now(),
-    text: String(text || "").slice(0, 1000), sticker,
+    text: String(text || "").slice(0, 1000), sticker, graphic,
     approved: target?.approveComments && on !== from ? false : true,
   };
   data().comments.push(c);

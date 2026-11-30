@@ -682,3 +682,53 @@ body.classic.classic.classic .kv th, body.classic.classic.classic .kv td { paddi
 body.classic.classic.classic .tab { font-size: 11px; padding: 2px 8px; }
 body.classic.classic.classic .comment { padding: 6px 0; }
 body.classic.classic.classic .player { border-radius: 6px; }
+
+/* ---------- glitter picture comments ---------- */
+.glitter-pic { display: block; width: 240px; max-width: 100%; height: auto; margin: 4px 0; }
+.gl-pick { margin: 8px 0; }
+.gl-pick summary { cursor: pointer; font-weight: 800; font-size: .9rem; }
+.gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; margin-top: 8px; max-height: 300px; overflow: auto; padding: 2px; }
+.gl-grid label { position: relative; display: grid; place-items: center; border: 2px solid transparent; border-radius: 10px; cursor: pointer; padding: 2px; background: rgba(0,0,0,.04); }
+.gl-grid input { position: absolute; opacity: 0; }
+.gl-grid img { width: 120px; height: 60px; }
+.gl-grid label:has(input:checked) { border-color: var(--pink); background: #ffe6f2; }
+.gl-grid input:focus-visible + * { outline: 3px solid var(--grape); }
+.gl-none span { font-size: .8rem; font-weight: 700; color: #555; padding: 18px 6px; }
+
+/* ---------- About Me code ---------- */
+.about-code { overflow-wrap: anywhere; line-height: 1.4; }
+.about-code .ac-glitter, .about-code .ac-rainbow { display: inline-block; padding: .1em 0; line-height: 1.2; }
+.about-code .ac-img { max-width: 100%; height: auto; max-height: 400px; }
+.ac-marquee { overflow: hidden; white-space: nowrap; }
+.ac-marquee > span { display: inline-block; padding-left: 100%; animation: t4a-marquee 9s linear infinite; }
+.ac-marquee.rev > span { animation-direction: reverse; }
+.ac-marquee.alt > span { padding-left: 0; animation: t4a-bounce 4s ease-in-out infinite alternate; }
+@keyframes t4a-marquee { to { transform: translateX(-100%); } }
+@keyframes t4a-bounce { from { transform: translateX(0); } to { transform: translateX(calc(100% - 2em)); } }
+.ac-blink { animation: t4a-blink 1s steps(1) infinite; }
+.ac-glitter, .ac-rainbow { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .02em; }
+.ac-glitter { background: repeating-linear-gradient(115deg, #ff2e88 0 6px, #ffd1ea 6px 9px, #c6ff3d 9px 12px, #7a3cff 12px 18px); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; animation: t4a-glitter 1.2s linear infinite; }
+@keyframes t4a-glitter { to { background-position: 40px 0; } }
+.ac-rainbow { background: linear-gradient(90deg, #ff3b3b, #ff9a1a, #ffe14a, #33d17a, #3b8bff, #a64bff, #ff3b3b); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; animation: t4a-glitter 2s linear infinite; }
+.ac-sparkle { text-shadow: 0 0 6px #fff, 0 0 12px #ffe14a; }
+.about-video { margin: 8px 0; }
+.flair { margin: 6px 0 10px; }
+.flair summary { cursor: pointer; font-weight: 800; font-size: .88rem; }
+.flair-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.flair code { background: #f1ecf6; padding: 0 3px; border-radius: 4px; }
+.cursor-sparkle { position: fixed; z-index: 300; pointer-events: none; font-size: 16px; transform: translate(-50%, -50%); animation: t4a-sparkfall .8s ease-out forwards; text-shadow: 0 0 4px rgba(0,0,0,.4); }
+@keyframes t4a-sparkfall { to { opacity: 0; transform: translate(-50%, 30px) scale(.4) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .ac-marquee > span, .ac-blink, .ac-glitter, .ac-rainbow, .on-now b { animation: none; } .ac-marquee > span { padding-left: 0; } }
+
+/* ---------- videos ---------- */
+.vid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.vid-card { min-width: 0; }
+.vid-card .embed-track { margin: 0; }
+.vid-card iframe { width: 100%; }
+.vid-meta { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; }
+.vid-title { font-size: .95rem; }
+.clip { position: relative; aspect-ratio: 16 / 9; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; background: #000; }
+.clip-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.clip-title { position: absolute; left: 10px; bottom: 8px; right: 60px; color: #fff; font: 900 1rem/1.15 var(--head); text-shadow: 2px 2px 0 #000; }
+.clip-play { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; background: var(--pink); color: #fff; font-weight: 900; cursor: pointer; }
+.clip.is-playing .clip-title { opacity: .85; }

@@ -7,6 +7,7 @@ import { blankUser, MASCOT_ID } from "./seed.js";
 import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
+import { stopSparkles } from "./aboutcode.js";
 import { startEra, classicOn, setClassic } from "./era.js";
 import { box, pic, nameLink, personCard } from "./ui.js";
 import { homePage } from "./pages/home.js";
@@ -14,6 +15,7 @@ import { profilePage, commentsPage } from "./pages/profile.js";
 import { editPage, layoutPage, topPage, settingsPage } from "./pages/edit.js";
 import { friendsPage, requestsPage, mailPage, blastsPage, blogPage, postPage } from "./pages/social.js";
 import { musicPage } from "./pages/music.js";
+import { videosPage } from "./pages/community.js";
 import { browsePage, groupsPage, groupPage, eventsPage, eventPage, picsPage, aboutPage } from "./pages/extras.js";
 
 const main = () => document.getElementById("main");
@@ -38,6 +40,7 @@ const routes = [
   [/^\/blasts(?:\/([^/]+))?$/, () => blastsPage],
   [/^\/browse$/, () => browsePage],
   [/^\/music$/, () => musicPage],
+  [/^\/videos$/, () => videosPage],
   [/^\/groups$/, () => groupsPage],
   [/^\/group\/([^/]+)$/, () => groupPage],
   [/^\/events$/, () => eventsPage],
@@ -64,6 +67,7 @@ export function render() {
   root.removeAttribute("style");
   document.body.classList.remove("on-profile");
   clearCustomCode();
+  stopSparkles();
   for (const [re, pageFn] of routes) {
     const m = path.match(re);
     if (m) {
