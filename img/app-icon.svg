@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#3a1a5e"/><stop offset="1" stop-color="#1a0b2e"/></radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="#ffffff" opacity=".07"/></pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#dots)"/>
+  <!-- sticker shadow -->
+  <path transform="translate(14 14)" d="M126 118h260a44 44 0 0 1 44 44v150a44 44 0 0 1-44 44H260l-84 62 12-62h-62a44 44 0 0 1-44-44V162a44 44 0 0 1 44-44z" fill="#000" opacity=".45"/>
+  <!-- speech bubble -->
+  <path d="M126 118h260a44 44 0 0 1 44 44v150a44 44 0 0 1-44 44H260l-84 62 12-62h-62a44 44 0 0 1-44-44V162a44 44 0 0 1 44-44z" fill="#ff2e88" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+  <!-- plus -->
+  <path d="M256 166v132M190 232h132" stroke="#ffffff" stroke-width="40" stroke-linecap="round"/>
+  <!-- lime dot -->
+  <circle cx="404" cy="118" r="38" fill="#c6ff3d" stroke="#1a0b2e" stroke-width="12"/>
+</svg>
