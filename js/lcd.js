@@ -33,7 +33,7 @@ function glyphs(text) {
 
 const CELL = 3; // one dot every 3 screen pixels
 const ROWS = 18; // two 7-dot lines with gaps
-const COLORS = { bg: "#0a1206", ghost: "rgba(198,255,61,0.07)", lit: "#c6ff3d", dim: "#7fae1c", hot: "#ffe14d", peak: "#ff2e88" };
+const COLORS = { bg: "#060606", ghost: "rgba(255,255,255,0.045)", lit: "#ffffff", dim: "#b9b9b9", by: "#a9a9a9", hot: "#ffd23a", peak: "#ff3b3b", bar: "#4fd64f", barDim: "#2f6e2f" };
 
 const state = new WeakMap(); // canvas -> { w, ghost, peaks }
 
@@ -101,11 +101,11 @@ export function drawScreen(cv, live) {
     const off = Math.floor((t * 14) % loop);
     drawText(c, title, 1 - off, 1, 0, textEnd, COLORS.lit);
     drawText(c, title, 1 - off + loop, 1, 0, textEnd, COLORS.lit);
-  } else drawText(c, title, 1, 1, 0, textEnd, live ? COLORS.lit : COLORS.dim);
+  } else drawText(c, title, 1, 1, 0, textEnd, COLORS.lit);
 
   // line 2: who made it, with a running clock while playing
   const timeCols = live ? 31 : 0;
-  drawText(c, by, 1, 10, 0, textEnd - timeCols, live ? COLORS.lit : COLORS.dim);
+  drawText(c, by, 1, 10, 0, textEnd - timeCols, COLORS.by);
   if (live) drawText(c, glyphs(clock(T.elapsed())), textEnd - 30, 10, 0, textEnd, COLORS.hot);
 
   // the bouncing bars
@@ -116,7 +116,7 @@ export function drawScreen(cv, live) {
     const peak = (st.peaks[b] = Math.max(h, (st.peaks[b] || 0) - (live ? 0.25 : 1)));
     for (let y = 0; y < h; y++) {
       const row = ROWS - 1 - y;
-      c.fillStyle = y > 12 ? COLORS.peak : y > 9 ? COLORS.hot : live ? COLORS.lit : COLORS.dim;
+      c.fillStyle = y > 12 ? COLORS.peak : y > 9 ? COLORS.hot : live ? COLORS.bar : COLORS.barDim;
       c.fillRect((x0 + b * 3) * CELL, row * CELL, CELL * 2 - 1, CELL - 1);
     }
     if (live && peak > h) {
