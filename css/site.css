@@ -633,3 +633,13 @@ body.on-profile { background: var(--cream); }
   .player { gap: 6px; }
   .play-btn { width: 42px; height: 42px; }
 }
+
+/* ---------- aLt CaPs checkbox under typing boxes ---------- */
+.altwrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.altwrap > input, .altwrap > textarea { width: 100%; }
+.form .altcaps, .altcaps { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; font: 700 .72rem/1 var(--font); letter-spacing: .04em; color: var(--muted); cursor: pointer; user-select: none; padding: 2px 8px 2px 4px; border: 2px dashed transparent; border-radius: 999px; }
+.altcaps input { width: 14px; height: 14px; margin: 0; accent-color: var(--pink); cursor: pointer; }
+.altcaps:hover { color: var(--pink); }
+.altwrap.on .altcaps { color: var(--ink); background: var(--lime); border-color: var(--ink); }
+.profile .altcaps { color: inherit; opacity: .8; }
+.profile .altwrap.on .altcaps { color: var(--ink); opacity: 1; }

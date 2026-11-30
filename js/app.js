@@ -6,6 +6,7 @@ import * as T from "./tunes.js";
 import { blankUser, MASCOT_ID } from "./seed.js";
 import { PRESETS } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
+import { startAltCaps } from "./altcaps.js";
 import { box, pic, nameLink, personCard } from "./ui.js";
 import { homePage } from "./pages/home.js";
 import { profilePage, commentsPage } from "./pages/profile.js";
@@ -271,3 +272,4 @@ document.getElementById("demo-reset")?.addEventListener("click", () => {
   go("/");
 });
 render();
+startAltCaps(document.getElementById("main"));
