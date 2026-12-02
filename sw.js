@@ -3,17 +3,38 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
+// The red number on the Home Screen icon: +1 for each notification, cleared when the app opens.
+const BADGE_CACHE = "t4a-badge";
+async function badgeCount(change) {
+  const cache = await caches.open(BADGE_CACHE);
+  const old = await cache.match("/__badge");
+  const n = change === null ? 0 : Math.max(0, (old ? Number(await old.text()) || 0 : 0) + change);
+  await cache.put("/__badge", new Response(String(n)));
+  // only set the number here (on a new notification); the open app clears it itself
+  // (iPhone/iPad Home Screen apps only: that's where the red number lives)
+  const ua = self.navigator.userAgent;
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(ua) && /AppleWebKit/.test(ua) && !/Chrome|Chromium|CriOS|Edg|Android/.test(ua);
+  if (apple && change !== null && n > 0) {
+    try { await self.navigator.setAppBadge?.(n); } catch (err) { /* badges not supported here */ }
+  }
+  return n;
+}
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.clearBadge) e.waitUntil(badgeCount(null));
+});
+
 self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(m.title || "thnx4add", {
+  e.waitUntil(badgeCount(1).then(() => self.registration.showNotification(m.title || "thnx4add", {
     body: m.body || "Something new is waiting for you.",
     icon: "apple-touch-icon.png",
     badge: "apple-touch-icon.png",
     tag: m.tag || "thnx4add",
     renotify: true,
     data: { url: m.url || "#/home" },
-  }));
+  })));
 });
 
 self.addEventListener("notificationclick", (e) => {

@@ -26,6 +26,14 @@ export async function register() {
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data && typeof e.data.goto === "string" && e.data.goto.startsWith("#/")) location.hash = e.data.goto;
   });
+  // opening the app clears the red number on the Home Screen icon
+  clearBadge();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) clearBadge(); });
+}
+
+async function clearBadge() {
+  try { await navigator.clearAppBadge?.(); } catch (e) { /* not supported */ }
+  try { (reg?.active || (await navigator.serviceWorker.ready).active)?.postMessage({ clearBadge: true }); } catch (e) { /* fine */ }
 }
 
 export function kinds() {
