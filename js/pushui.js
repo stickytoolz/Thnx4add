@@ -47,7 +47,7 @@ export function settingsNotifBox() {
   } else {
     const k = P.kinds();
     body = `<p id="push-status" class="tiny">Checking…</p>
-      <p><button class="btn" id="push-toggle" hidden></button></p>
+      <p><button class="btn" id="push-toggle" hidden></button> <button class="btn btn-ghost" id="push-test" hidden>Send me a test</button></p>
       <form id="push-kinds" class="form" hidden>
         <p class="tiny">Buzz me for:</p>
         ${P.KINDS.map(([id, label]) => `<label class="check"><input type="checkbox" name="${id}" ${k[id] ? "checked" : ""}> ${label}</label>`).join("")}
@@ -60,6 +60,7 @@ export async function wireSettings(root) {
   const status = root.querySelector("#push-status");
   const btn = root.querySelector("#push-toggle");
   const form = root.querySelector("#push-kinds");
+  const testBtn = root.querySelector("#push-test");
   if (!status) return;
   const show = async () => {
     const on = await P.isOn();
@@ -73,6 +74,7 @@ export async function wireSettings(root) {
     btn.textContent = on ? "Turn off notifications" : "🔔 Turn on notifications";
     btn.classList.toggle("btn-ghost", on);
     form.hidden = !on;
+    testBtn.hidden = !on;
   };
   btn.addEventListener("click", async () => {
     btn.disabled = true;
@@ -80,6 +82,12 @@ export async function wireSettings(root) {
     else tell(await P.enable());
     btn.disabled = false;
     show();
+  });
+  testBtn.addEventListener("click", async () => {
+    testBtn.disabled = true;
+    const { error } = await P.test();
+    toast(error ? "Couldn't send a test. Check your internet." : "Test sent! Close the app and it should buzz in a few seconds.");
+    setTimeout(() => { testBtn.disabled = false; }, 5000);
   });
   form.addEventListener("change", async () => {
     const k = Object.fromEntries(P.KINDS.map(([id]) => [id, form[id].checked]));

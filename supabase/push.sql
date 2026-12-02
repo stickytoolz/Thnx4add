@@ -73,3 +73,17 @@ exception when others then
 end $$;
 drop trigger if exists push_notify_trg on public.docs;
 create trigger push_notify_trg after insert on public.docs for each row execute function public.push_notify();
+
+-- "Send me a test" button in Settings (only ever buzzes your own phones).
+create or replace function public.push_test() returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); u text; s text;
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  select v into u from push_config where k = 'url';
+  select v into s from push_config where k = 'secret';
+  perform net.http_post(url := u, body := jsonb_build_object('test', me::text),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', s), timeout_milliseconds := 15000);
+end $$;
+revoke all on function public.push_test() from public, anon;
+grant execute on function public.push_test() to authenticated;

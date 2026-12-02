@@ -104,3 +104,8 @@ export async function clearShown() {
     (await r?.getNotifications())?.forEach((n) => n.close());
   } catch (e) { /* ignore */ }
 }
+
+/** Ask the server to buzz this person's phones (Settings → Send me a test). */
+export function test() {
+  return S.rpc("push_test", {});
+}
