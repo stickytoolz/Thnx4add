@@ -4,7 +4,6 @@ import * as S from "../store.js";
 import { box, pic, nameLink, personCard, needSignIn, empty, link, isMusic, photoSrc } from "../ui.js";
 import { surveyQuestions } from "../drama.js";
 import { render } from "../app.js";
-import { whoViewedBox } from "../era.js";
 import { topDrama, badgesHtml, topSpots } from "../drama.js";
 import { importBox, runImport, dismissImport } from "../importold.js";
 import { homeNotifBox, wireHome } from "../pushui.js";
@@ -132,7 +131,7 @@ export function homePage(root) {
             <input name="s" maxlength="140" placeholder="Set your status…" value="${esc(m.status)}" aria-label="Status">
             <button class="btn btn-small">Update</button></form>
             <p class="tiny">${m.status ? `Last updated ${ago(m.statusTs)}` : "Tell your friends what you're up to."}</p>`)}
-        ${box("Who viewed me", whoViewedBox(m.views || 0))}
+        ${box("👀 Page views", `<div class="pv"><b>${num(m.views || 0)}</b><span>${(m.views || 0) === 1 ? "view" : "views"} of your page</span></div><p class="tiny">Counts each visit from someone else (not you).</p>`)}
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
       <div class="home-main">

@@ -870,3 +870,6 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .ftab { font: 900 1rem var(--head); padding: 6px 14px; border-radius: 999px; border: 2px solid transparent; background: none; color: var(--ink); cursor: pointer; }
 .ftab.on { background: var(--ink); color: #fff; }
 .tag-aud { font-size: .7rem; vertical-align: middle; }
+.pv { display: flex; align-items: baseline; gap: 8px; }
+.pv b { font: 900 2.2rem/1 var(--head); color: var(--pink); }
+.pv span { font-weight: 700; }
