@@ -133,7 +133,16 @@ function drawTopBar() {
     <div class="bar-inner">
       <a class="brand" href="#/" aria-label="thnx4add home">${logoMark(38)}<span class="word">thnx<em>4</em>add</span></a>
       <form class="search" role="search"><input name="q" placeholder="Find people, bands…" aria-label="Search people"><button aria-label="Search">Go</button></form>
-      <div class="acct">${m ? `<a href="#/u/${encodeURIComponent(m.handle)}" class="acct-me">${pic(m, "xs", false)}<span>${esc(m.name)}</span></a><button class="link-btn" data-act="signout">Sign out</button>` : `<a href="#/signin" class="btn btn-small btn-alt">Sign in</a><a href="#/signup" class="btn btn-small">Make a page</a>`}</div>
+      <div class="acct">${m ? `<button class="acct-me" data-act="acctmenu" aria-haspopup="true" aria-expanded="false" aria-controls="acct-menu">${pic(m, "xs", false)}<span>${esc(m.name)}</span><b aria-hidden="true">▾</b></button>
+        <nav class="acct-menu" id="acct-menu" hidden aria-label="My account">
+          <a href="#/u/${encodeURIComponent(m.handle)}">👤 My page</a>
+          <a href="#/edit">✏️ Edit my page</a>
+          <a href="#/layout">🎨 Layout</a>
+          <a href="#/top">⭐ My Top 7</a>
+          <a href="#/settings">⚙️ Settings</a>
+          <a href="#/invite">📤 Invite friends</a>
+          <button class="link-btn" data-act="signout">🚪 Sign out</button>
+        </nav>` : `<a href="#/signin" class="btn btn-small btn-alt">Sign in</a><a href="#/signup" class="btn btn-small">Make a page</a>`}</div>
     </div>
     <nav class="tabs" aria-label="Main">
       ${m ? tab("#/home", "Home") + tab(`#/u/${encodeURIComponent(m.handle)}`, "My Page") : tab("#/", "Welcome")}
@@ -142,7 +151,7 @@ function drawTopBar() {
       <button class="tab more-btn" data-act="more" aria-expanded="false" aria-controls="more-panel">More ▾</button>
     </nav>
     <nav class="more-panel" id="more-panel" hidden aria-label="More">
-      ${[["#/groups", "Groups"], ["#/events", "Events"], ["#/forums", "Forums"], ["#/classifieds", "Classifieds"], ["#/schools", "Schools"], ["#/comedy", "Comedy"], ["#/film", "Film"], ["#/games", "Games"], ["#/invite", "Invite friends"]].map(([h, l]) => tab(h, l)).join("")}
+      ${[["#/settings", "Settings"], ["#/groups", "Groups"], ["#/events", "Events"], ["#/forums", "Forums"], ["#/classifieds", "Classifieds"], ["#/schools", "Schools"], ["#/comedy", "Comedy"], ["#/film", "Film"], ["#/games", "Games"], ["#/invite", "Invite friends"]].map(([h, l]) => tab(h, l)).join("")}
     </nav>`;
   const moreBtn = bar.querySelector("[data-act=more]");
   const morePanel = bar.querySelector("#more-panel");
@@ -155,6 +164,15 @@ function drawTopBar() {
     e.preventDefault();
     go("/browse?q=" + encodeURIComponent(e.target.q.value.trim()));
   });
+  const acctBtn = bar.querySelector("[data-act=acctmenu]");
+  const acctMenu = bar.querySelector("#acct-menu");
+  const closeAcct = () => { if (acctMenu) { acctMenu.hidden = true; acctBtn.setAttribute("aria-expanded", "false"); } };
+  acctBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    acctMenu.hidden = !acctMenu.hidden;
+    acctBtn.setAttribute("aria-expanded", String(!acctMenu.hidden));
+  });
+  acctMenu?.addEventListener("click", (e) => { if (e.target.closest("a")) closeAcct(); });
   bar.querySelector("[data-act=signout]")?.addEventListener("click", async () => {
     T.stop();
     await P.disable();
@@ -307,6 +325,16 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("a[href^='#/']");
   if (a && a.getAttribute("href") === location.hash) render();
 });
+
+// Tapping anywhere else (or pressing Esc) closes the account menu
+function closeAcctMenu() {
+  const menu = document.getElementById("acct-menu");
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  document.querySelector("[data-act=acctmenu]")?.setAttribute("aria-expanded", "false");
+}
+document.addEventListener("click", (e) => { if (!e.target.closest(".acct")) closeAcctMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAcctMenu(); });
 
 // Footer: classic mode switch
 const classicBtn = document.getElementById("classic-toggle");

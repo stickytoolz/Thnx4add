@@ -52,9 +52,15 @@ code { background: #f3ecff; padding: 0 4px; border-radius: 4px; font-size: .9em;
 .search { display: flex; flex: 1; min-width: 160px; max-width: 360px; }
 .search input { flex: 1; min-width: 0; border: 2px solid var(--pink); border-right: 0; border-radius: 999px 0 0 999px; padding: 6px 12px; background: #fff; color: var(--ink); }
 .search button { border: 2px solid var(--pink); background: var(--pink); color: #fff; border-radius: 0 999px 999px 0; padding: 0 14px; font-weight: 800; cursor: pointer; }
-.acct { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.acct-me { display: flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; }
-.acct .link-btn { color: var(--lime); }
+.acct { margin-left: auto; display: flex; align-items: center; gap: 10px; position: relative; }
+.acct-me { display: flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.25); border-radius: 999px; padding: 3px 10px 3px 3px; font: 700 .9rem var(--font); cursor: pointer; }
+.acct-me[aria-expanded=true] { border-color: var(--lime); }
+.acct-me b { color: var(--lime); font-size: .8rem; }
+.acct-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 160; min-width: 200px; background: #fff; border: var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; }
+.acct-menu a, .acct-menu .link-btn { display: block; text-align: left; padding: 10px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font: 700 .95rem var(--font); }
+.acct-menu a:hover, .acct-menu .link-btn:hover { background: #f3eefa; }
+.acct-menu .link-btn { color: #b0115f; border-top: 1px dashed rgba(0,0,0,.15); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.acct-menu[hidden] { display: none; }
 .tabs { max-width: 1120px; margin: 0 auto; padding: 0 12px 8px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { flex: none; color: #fff; text-decoration: none; font-weight: 700; font-size: .9rem; padding: 4px 12px; border-radius: 999px; border: 2px solid transparent; }
