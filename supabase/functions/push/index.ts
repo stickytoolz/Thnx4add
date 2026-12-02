@@ -24,7 +24,22 @@ async function nameOf(id: string) {
 
 Deno.serve(async (req) => {
   if (!SECRET || req.headers.get("x-push-secret") !== SECRET) return new Response("no", { status: 401 });
-  const { id } = await req.json().catch(() => ({}));
+  const { id, test } = await req.json().catch(() => ({}));
+
+  // "Send me a test" from Settings: buzz only that person's own phones.
+  if (typeof test === "string") {
+    const { data: subs } = await sb.from("push_subs").select("endpoint, sub").eq("owner", test);
+    const msg = { title: "🔔 Test from thnx4add", body: "Notifications work on this phone! Tap to open Settings.", url: "#/settings", tag: "test" };
+    const sent: number[] = [];
+    for (const s of subs ?? []) {
+      try {
+        const status = await send(s.sub, JSON.stringify(msg), vapid);
+        sent.push(status);
+        if (status === 404 || status === 410) await sb.from("push_subs").delete().eq("endpoint", s.endpoint);
+      } catch (_e) { sent.push(0); }
+    }
+    return Response.json({ sent });
+  }
   if (typeof id !== "string") return new Response("bad", { status: 400 });
 
   const { data: doc } = await sb.from("docs").select("id, kind, owner, target, data, created_at").eq("id", id).maybeSingle();
