@@ -21,35 +21,14 @@ export const audiencePicker = () => `<div class="aud-pick" role="radiogroup" ari
   <label><input type="radio" name="audience" value="friends" checked><span>👥 Friends only</span></label>
   <label><input type="radio" name="audience" value="everyone"><span>🌎 Everyone</span></label></div>`;
 
-/** Everything new from you and your friends, newest first: Blasts, status updates, blogs, pics, new friends. */
+/** Blasts from you and your friends, newest first. (Statuses only show on each person's page.) */
 function feedItems(m) {
   const d = S.data();
   const friendIds = new Set(d.friends[m.id] || []);
   const mine = (id) => id === m.id || friendIds.has(id);
-  const quiet = (id) => { const u = S.user(id); return !u || u.kind === "mascot" || u.id === S.founder()?.id; };
   const blocked = (id) => S.isBlocked(m.id, id);
   const items = [];
   d.blasts.forEach((b) => { if (mine(b.from) && !blocked(b.from)) items.push({ kind: "blast", ts: b.ts, by: b.from, b }); });
-  S.friendsOf(m.id).forEach((u) => { if (u.status && u.statusTs && !blocked(u.id)) items.push({ kind: "status", ts: u.statusTs, by: u.id }); });
-  if (m.status && m.statusTs) items.push({ kind: "status", ts: m.statusTs, by: m.id });
-  d.posts.forEach((p) => { if (mine(p.by) && !blocked(p.by)) items.push({ kind: "post", ts: p.ts, by: p.by, p }); });
-  // pics: one item per person per day, showing up to 4
-  const picGroups = new Map();
-  d.photos.forEach((p) => {
-    if (!mine(p.by) || blocked(p.by)) return;
-    const k = p.by + ":" + new Date(p.ts).toDateString();
-    const g = picGroups.get(k) || { kind: "pics", ts: 0, by: p.by, list: [] };
-    g.list.push(p);
-    g.ts = Math.max(g.ts, p.ts);
-    picGroups.set(k, g);
-  });
-  items.push(...picGroups.values());
-  d.friendships.forEach((f) => {
-    if (quiet(f.a) || quiet(f.b)) return; // skip everyone's automatic Pat & Addie adds
-    const who = friendIds.has(f.a) ? f.a : friendIds.has(f.b) ? f.b : f.a === m.id ? f.a : f.b === m.id ? f.b : null;
-    if (!who || blocked(who)) return;
-    items.push({ kind: "friends", ts: f.ts || 0, by: who, other: who === f.a ? f.b : f.a });
-  });
   return items.filter((x) => x.ts).sort((a, b) => b.ts - a.ts);
 }
 
@@ -130,7 +109,7 @@ export function homePage(root) {
         ${box("What's up?", `<form id="status" class="form inline">
             <input name="s" maxlength="140" placeholder="Set your status…" value="${esc(m.status)}" aria-label="Status">
             <button class="btn btn-small">Update</button></form>
-            <p class="tiny">${m.status ? `Last updated ${ago(m.statusTs)}` : "Tell your friends what you're up to."}</p>`)}
+            <p class="tiny">${m.status ? `Last updated ${ago(m.statusTs)}` : "Shows on your page under your name."}</p>`)}
         ${box("👀 Page views", `<div class="pv"><b>${num(m.views || 0)}</b><span>${(m.views || 0) === 1 ? "view" : "views"} of your page</span></div><p class="tiny">Counts each visit from someone else (not you).</p>`)}
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
@@ -152,7 +131,7 @@ export function homePage(root) {
             <button role="tab" class="ftab ${feedTab === "everyone" ? "on" : ""}" aria-selected="${feedTab === "everyone"}" data-tab="everyone">🌎 Everyone</button>
           </header><div class="box-body">
           ${feedTab === "everyone" ? (pub.length ? `<p class="tiny">Blasts anyone on thnx4add shared with everyone.</p><ul class="feed-list">${pub.slice(0, feedSize).map((b) => feedHtml({ kind: "blast", ts: b.ts, by: b.from, b }, m)).join("")}</ul>${pub.length > feedSize ? `<p><button class="btn btn-small btn-alt" data-act="more">Show more</button></p>` : ""}` : empty("No public Blasts yet. Post one and pick 🌎 Everyone!"))
-          : (feed.length ? `<ul class="feed-list">${feed.slice(0, feedSize).map((x) => feedHtml(x, m)).join("")}</ul>${feed.length > feedSize ? `<p><button class="btn btn-small btn-alt" data-act="more">Show more</button></p>` : ""}` : empty("Nothing here yet. Post a Blast, or add some friends from Fresh Faces below!"))}
+          : (feed.length ? `<ul class="feed-list">${feed.slice(0, feedSize).map((x) => feedHtml(x, m)).join("")}</ul>${feed.length > feedSize ? `<p><button class="btn btn-small btn-alt" data-act="more">Show more</button></p>` : ""}` : empty("No Blasts yet. Post one above, or add some friends from Fresh Faces below!"))}
         </div></section>
         <div class="cols-2">
           ${box("Fresh Faces", `<div class="grid-people small">${fresh.map((u) => personCard(u, `<button class="btn btn-tiny" data-add="${u.id}">+ Add</button>`)).join("")}</div>`)}
