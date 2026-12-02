@@ -52,3 +52,15 @@ self.addEventListener("notificationclick", (e) => {
     await self.clients.openWindow("./" + hash);
   })());
 });
+
+// Always check thnx4add's own files for a newer version, so updates show up right away
+// (even in the Home Screen app). Unchanged files come back as a tiny "still the same" reply.
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  e.respondWith(
+    fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin" })).catch(() => fetch(req))
+  );
+});

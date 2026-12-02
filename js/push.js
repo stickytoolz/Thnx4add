@@ -22,7 +22,9 @@ export const canAsk = () => supported() && (standalone() || !isIOS());
 let reg = null;
 export async function register() {
   if (!("serviceWorker" in navigator)) return;
-  try { reg = await navigator.serviceWorker.register("sw.js"); } catch (e) { reg = null; }
+  try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch (e) { reg = null; }
+  // look for a newer helper whenever the app comes back to the front
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reg?.update().catch(() => {}); });
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data && typeof e.data.goto === "string" && e.data.goto.startsWith("#/")) location.hash = e.data.goto;
   });
