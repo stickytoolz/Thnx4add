@@ -6,6 +6,7 @@ import { render } from "../app.js";
 import { signOf, horoscope, whoViewedBox } from "../era.js";
 import { topDrama, badgesHtml, topSpots } from "../drama.js";
 import { importBox, runImport, dismissImport } from "../importold.js";
+import { homeNotifBox, wireHome } from "../pushui.js";
 
 export function homePage(root) {
   const m = S.me();
@@ -54,6 +55,7 @@ export function homePage(root) {
             <a href="#/u/${encodeURIComponent(m.handle)}/blog">Write a blog post</a><a href="#/settings">Settings</a>
           </div>
         </section>
+        ${homeNotifBox()}
         ${box("What's up?", `<form id="status" class="form inline">
             <input name="s" maxlength="140" placeholder="Set your status…" value="${esc(m.status)}" aria-label="Status">
             <button class="btn btn-small">Update</button></form>
@@ -79,6 +81,7 @@ export function homePage(root) {
   </div>`;
 
   root.querySelector("[data-act=import]")?.addEventListener("click", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
+  wireHome(root);
   root.querySelector("[data-act=noimport]")?.addEventListener("click", () => { dismissImport(); render(); });
   root.querySelector("#status").addEventListener("submit", (e) => {
     e.preventDefault();

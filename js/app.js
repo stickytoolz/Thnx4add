@@ -8,7 +8,8 @@ import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
 import { stopSparkles } from "./aboutcode.js";
-import { drawChat } from "./chat.js";
+import { drawChat, chatWith } from "./chat.js";
+import * as P from "./push.js";
 import { startEra, classicOn, setClassic } from "./era.js";
 import { box, pic, nameLink, personCard, isMusic } from "./ui.js";
 import { homePage } from "./pages/home.js";
@@ -96,6 +97,8 @@ export function render(opts = {}) {
       }
       window.scrollTo(0, keepY ?? 0);
       stopIfGone();
+      const chatId = query.get("chat");
+      if (chatId && S.me() && S.user(chatId)) chatWith(chatId);
       return;
     }
   }
@@ -154,6 +157,7 @@ function drawTopBar() {
   });
   bar.querySelector("[data-act=signout]")?.addEventListener("click", async () => {
     T.stop();
+    await P.disable();
     await S.signOut();
     toast("Signed out. See ya!");
     go("/");
@@ -333,7 +337,9 @@ document.addEventListener("focusout", () => { if (pendingRedraw) setTimeout(() =
 
 startEra();
 startAltCaps(document.getElementById("main"));
-S.init().then(() => render()).catch((e) => {
+P.register();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) P.clearShown(); });
+S.init().then(() => { render(); P.refresh(); P.clearShown(); }).catch((e) => {
   console.error(e);
   main().innerHTML = `<div class="page narrow">${box("Can't reach thnx4add right now", `<p>Check your internet connection and try again.</p><p><button class="btn" id="retry">Try again</button></p>`)}</div>`;
   document.getElementById("retry")?.addEventListener("click", () => location.reload());

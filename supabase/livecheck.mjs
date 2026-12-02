@@ -110,10 +110,31 @@ try {
   let got = false;
   const ch = live.channel("check").on("postgres_changes", { event: "INSERT", schema: "public", table: "docs" }, (p) => { if (p.new?.id === "bl-" + tag) got = true; });
   await new Promise((res) => ch.subscribe((s) => s === "SUBSCRIBED" && res()));
+  await new Promise((res) => setTimeout(res, 1500)); // let the live connection settle
   await A.c.from("docs").insert({ id: "bl-" + tag, kind: "blast", data: { from: A.id, subject: "livecheck", body: "test", ts: Date.now() } });
-  for (let i = 0; i < 20 && !got; i++) await new Promise((res) => setTimeout(res, 300));
+  for (let i = 0; i < 40 && !got; i++) await new Promise((res) => setTimeout(res, 300));
   check("live updates arrive", got);
   await live.removeAllChannels();
+
+  // 11. phone notifications: only you can see or change your phone's push address
+  const ep = `https://fcm.googleapis.com/fcm/send/livecheck-${tag}`;
+  const sub = { endpoint: ep, keys: { p256dh: "x", auth: "y" } };
+  const ps1 = await anon.rpc("push_save", { p_sub: sub, p_kinds: {} });
+  check("strangers can't save push addresses", !!ps1.error);
+  const ps2 = await A.c.rpc("push_save", { p_sub: sub, p_kinds: { chatmsg: false } });
+  check("you can save your phone's push address", !ps2.error, ps2.error?.message);
+  const ps3 = await A.c.rpc("push_save", { p_sub: { endpoint: "https://evil.example.com/x" }, p_kinds: {} });
+  check("only real push services are accepted", !!ps3.error);
+  const { data: mine } = await A.c.from("push_subs").select("endpoint, kinds");
+  check("you can see your own push settings", (mine || []).length === 1 && mine[0].kinds.chatmsg === false);
+  const { data: theirs } = await B.c.from("push_subs").select("endpoint");
+  check("others can't see your push address", (theirs || []).length === 0);
+  await B.c.rpc("push_forget", { p_endpoint: ep });
+  const { data: kept } = await A.c.from("push_subs").select("endpoint");
+  check("others can't turn off your notifications", (kept || []).length === 1);
+  await A.c.rpc("push_forget", { p_endpoint: ep });
+  const { data: gone } = await A.c.from("push_subs").select("endpoint");
+  check("you can turn off your notifications", (gone || []).length === 0);
 } catch (e) {
   check("script ran", false, e.message);
 } finally {

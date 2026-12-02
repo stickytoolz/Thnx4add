@@ -487,6 +487,11 @@ async function doSignIn(email, password) {
   return { user: m };
 }
 
+/** Call a database function (used for phone notifications). */
+export function rpc(name, args) {
+  return sb.rpc(name, args);
+}
+
 export async function signOut() {
   busy = true;
   try { await doSignOut(); } finally { busy = false; }

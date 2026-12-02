@@ -1,4 +1,5 @@
 // Edit My Page, Layout maker, Top Friends picker, and Settings.
+import { settingsNotifBox, wireSettings } from "../pushui.js";
 import { esc, toast, shrinkImage, safeImg, fmtDate } from "../util.js";
 import * as S from "../store.js";
 import * as T from "../tunes.js";
@@ -417,6 +418,7 @@ export function settingsPage(root) {
     ${box("Look & feel", `<form id="lookf" class="form">
       <label class="check"><input type="checkbox" name="classic" ${classicOn() ? "checked" : ""}> Classic mode: smaller, packed-in 2006-style pages</label>
       <p class="tiny">This one is saved on this device only.</p></form>`)}
+    ${settingsNotifBox()}
     ${box("Blocked", blocked.length ? `<ul class="plain">${blocked.map((u) => `<li>${pic(u, "xs", false)} ${esc(u.name)} <button class="link-btn" data-unblock="${u.id}">Unblock</button></li>`).join("")}</ul>` : "<p class='empty'>You haven't blocked anyone.</p>")}
     ${box("Account", `<p>Page address: <b>thnx4add.com/${esc(m.handle)}</b><br>Member since ${fmtDate(m.joined)}</p>
       <button class="btn btn-ghost" data-act="delete">Delete my page</button>
@@ -437,6 +439,7 @@ export function settingsPage(root) {
     if (ct) ct.textContent = classicOn() ? "Classic mode: ON" : "Classic mode: off";
     toast("Saved!");
   });
+  wireSettings(root);
   root.querySelectorAll("[data-unblock]").forEach((b) => b.addEventListener("click", () => {
     S.unblock(b.dataset.unblock);
     render();
