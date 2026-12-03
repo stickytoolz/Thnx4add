@@ -6,14 +6,13 @@ import * as T from "../tunes.js";
 import { applyTheme, cleanTheme } from "../themes.js";
 import { applyCustomCode, sceneHtml } from "../customcode.js";
 import { embedHtml, appleSongId } from "../musiclinks.js";
-import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc, ACTS, actOf, songChips, bigPlayer } from "../ui.js";
+import { box, pic, nameLink, personCard, onNowBadge, player, wirePlayers, empty, link, trackKey, photoSrc, ACTS, actOf, songChips, bigPlayer, modBtn } from "../ui.js";
 import { render, go, pretendReply } from "../app.js";
 import { GRAPHICS, glitterImg, glitterSrc } from "../glitter.js";
 import { renderAboutCode, sparkleCursor, stopSparkles } from "../aboutcode.js";
 import { videoCard, wireVideos } from "../videos.js";
 import { chatWith } from "../chat.js";
 import { badgesHtml, rating, rate } from "../drama.js";
-import { importBox, runImport, dismissImport } from "../importold.js";
 
 const viewed = new Set();
 
@@ -100,7 +99,7 @@ function commentHtml(c, m, owner, compact = false) {
       ${c.graphic ? glitterImg(c.graphic) : ""}${c.sticker ? sticker(c.sticker) : ""}${c.text ? `<p>${escLines(c.text)}</p>` : ""}
       <div class="c-acts">${!compact && m && f && m.id !== f.id ? `<a href="${link(f)}">Comment back</a>` : ""}
       ${c.approved === false && m?.id === owner.id ? `<button class="link-btn" data-approve="${c.id}">Approve</button>` : ""}
-      ${canDelete ? `<button class="link-btn" data-del="${c.id}">Delete</button>` : ""}</div></div></li>`;
+      ${canDelete ? `<button class="link-btn" data-del="${c.id}">Delete</button>` : modBtn(c.id, c.from)}</div></div></li>`;
 }
 
 function commentForm(u) {
@@ -187,6 +186,7 @@ export function profilePage(root, [handle]) {
         ${m && !isMe ? `<button class="btn btn-alt" data-act="fav">${isFav ? "★ Favorited" : "☆ Favorite"}</button>` : ""}
         <button class="btn btn-alt" data-act="share">⤴ Share</button>
         ${m && !isMe ? `<button class="btn btn-ghost" data-act="block">Block</button><button class="btn btn-ghost" data-act="report">Report</button>` : ""}
+        ${S.isFounder() && !isMe && u.kind !== "mascot" ? `<button class="btn btn-ghost mod-btn" data-ban="${u.id}">🛡 Ban page</button>` : ""}
       </div>
     </div>
   </section>`;
@@ -197,7 +197,7 @@ export function profilePage(root, [handle]) {
     ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2><a class="tiny" href="#/videos?by=${h}">See all</a></header><div class="box-body">${vids.length ? `<div class="vid-grid">${vids.slice(0, 3).map((v) => videoCard(v, { withBy: false })).join("")}</div>` : empty("Nothing posted yet.")}
       ${band.jokes?.length ? `<h3>Jokes</h3><ul class="jokes">${band.jokes.map((j) => `<li>${esc(j)}</li>`).join("")}</ul>` : ""}</div></section>`
     : band
-    ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2></header><div class="box-body">${bigPlayer(u)}${band.songs.filter((s) => s.embed).map((s, i) => embedHtml(s, s.name || `Track ${i + 1}`)).join("")}</div></section>`
+    ? `<section class="box band-player"><header class="box-head"><h2>${actInfo.songs}</h2></header><div class="box-body">${bigPlayer(u)}${band.songs.filter((s) => s.embed && !(s.service === "apple" && s.preview)).map((s, i) => embedHtml(s, s.name || `Track ${i + 1}`)).join("")}</div></section>`
     : appleTrack(u) ? player(u, { ...appleTrack(u), seed: "" }, trackKey(u), "Page Track", appleChip(appleTrack(u).link))
     : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track", pageTrackFrom ? songChips(pageTrackFrom, u.track) : "") : "";
 
@@ -227,7 +227,7 @@ export function profilePage(root, [handle]) {
       ${m && (friend || isMe) && !isMe ? commentForm(u) : !m ? `<p class="tiny"><a href="#/signin">Sign in</a> to leave a comment.</p>` : !isMe ? `<p class="tiny">Add ${esc(u.name)} as a friend to leave a comment.</p>` : ""}
       <ul class="comments">${shown.map((c) => commentHtml(c, m, u)).join("") || `<li>${empty("No comments yet. Be the first!")}</li>`}</ul>`, "wall")}`;
 
-  root.innerHTML = `<div class="profile">${isMe ? importBox() : ""}${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
+  root.innerHTML = `<div class="profile">${banner}${tracks}<div class="p-grid"><div class="p-main">${mainCol}</div><aside class="p-side">${side}</aside></div></div>`;
 
   extras(root, u);
   root.querySelectorAll("[data-code]").forEach((el) => renderAboutCode(el, u[el.dataset.code]));
@@ -275,8 +275,6 @@ export function profilePage(root, [handle]) {
     go("/home");
   });
   act("chat", () => chatWith(u.id));
-  act("import", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
-  act("noimport", () => { dismissImport(); render(); });
   root.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => {
     S.rate(u, Number(b.dataset.rate));
     toast(`You rated ${u.name}'s page a ${b.dataset.rate}!`);

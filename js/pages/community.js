@@ -1,7 +1,7 @@
 // Videos, forums, classifieds, schools, comedy & film pages, games and invites.
 import { esc, escLines, ago, num, fmtDate, toast, uid } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.js";
+import { box, pic, nameLink, personCard, needSignIn, empty, link, modBtn, modReplyBtn } from "../ui.js";
 import { render, go } from "../app.js";
 import { videoCard, wireVideos, parseVideoLink } from "../videos.js";
 
@@ -18,7 +18,7 @@ export function videosPage(root, _p, query) {
     ${by ? `<p class="crumbs"><a href="${link(by)}">← ${esc(by.name)}'s page</a> · <a href="#/videos">All videos</a></p>` : `<p class="lead">Music videos, skate edits, sketches and short films from people on thnx4add.</p>`}
     <div class="subtabs"><a href="#/videos?${by ? `by=${encodeURIComponent(by.handle)}&` : ""}sort=top" class="${sort === "top" ? "on" : ""}">Most watched</a><a href="#/videos?${by ? `by=${encodeURIComponent(by.handle)}&` : ""}sort=new" class="${sort === "new" ? "on" : ""}">Newest</a></div>
     <div class="cols-2 wide-left">
-      ${box(`${num(list.length)} video${list.length === 1 ? "" : "s"}`, list.length ? `<div class="vid-grid">${list.map((v) => videoCard(v, { withBy: !by }) + (m && v.by === m.id ? `<button class="link-btn tiny" data-delvid="${v.id}">Remove</button>` : "")).join("")}</div>` : empty("No videos yet."))}
+      ${box(`${num(list.length)} video${list.length === 1 ? "" : "s"}`, list.length ? `<div class="vid-grid">${list.map((v) => videoCard(v, { withBy: !by }) + (m && v.by === m.id ? `<button class="link-btn tiny" data-delvid="${v.id}">Remove</button>` : modBtn(v.id, v.by))).join("")}</div>` : empty("No videos yet."))}
       <div>
         ${m ? box("Add a video", `<form class="form" id="vf">
           <label>YouTube link<input name="link" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" required></label>
@@ -106,7 +106,7 @@ export function forumsPage(root, [catId]) {
     <p class="crumbs"><a href="#/forums">← All forums</a></p>
     <h1 class="page-title">${esc(cat.name)}</h1><p class="lead">${esc(cat.about)}</p>
     <div class="cols-2 wide-left">
-      ${box(`Topics (${topics.length})`, topics.length ? `<ul class="topic-list">${topics.map((t) => `<li>${pic(S.user(t.by), "xs")}<div class="grow"><a href="#/topic/${t.id}" class="g-name">${esc(t.title)}</a><div class="tiny">started by ${nameLink(S.user(t.by))} · ${t.posts.length - 1} repl${t.posts.length === 2 ? "y" : "ies"} · last post ${ago(last(t).ts)}</div></div></li>`).join("")}</ul>` : empty("No topics yet. Start one!"))}
+      ${box(`Topics (${topics.length})`, topics.length ? `<ul class="topic-list">${topics.map((t) => `<li>${pic(S.user(t.by), "xs")}<div class="grow"><a href="#/topic/${t.id}" class="g-name">${esc(t.title)}</a><div class="tiny">started by ${nameLink(S.user(t.by))} · ${t.posts.length - 1} repl${t.posts.length === 2 ? "y" : "ies"} · last post ${ago(last(t).ts)} ${modBtn(t.id, t.by)}</div></div></li>`).join("")}</ul>` : empty("No topics yet. Start one!"))}
       ${m ? box("Start a topic", `<form class="form" id="tf"><label>Title<input name="title" maxlength="100" required></label><label>What do you want to say?<textarea name="text" rows="5" maxlength="3000" required></textarea></label><button class="btn">Post topic</button></form>`) : box("Start a topic", `<p><a href="#/signin">Sign in</a> to post.</p>`)}
     </div></div>`;
   root.querySelector("#tf")?.addEventListener("submit", (e) => {
@@ -139,7 +139,7 @@ export function topicPage(root, [id]) {
   root.innerHTML = `<div class="page narrow">
     <p class="crumbs"><a href="#/forums">Forums</a> › <a href="#/forums/${cat?.id}">${esc(cat?.name || "")}</a></p>
     <h1 class="page-title">${esc(t.title)}</h1>
-    <ul class="forum-posts">${t.posts.map((p, i) => { const u = S.user(p.from); return `<li class="box"><div class="fp-who">${pic(u, "sm")}<div class="tiny">${nameLink(u)}</div></div><div class="fp-body"><div class="tiny">${i === 0 ? "Started" : "Replied"} ${ago(p.ts)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("")}</ul>
+    <ul class="forum-posts">${t.posts.map((p, i) => { const u = S.user(p.from); return `<li class="box"><div class="fp-who">${pic(u, "sm")}<div class="tiny">${nameLink(u)}</div></div><div class="fp-body"><div class="tiny">${i === 0 ? "Started" : "Replied"} ${ago(p.ts)} ${i === 0 ? modBtn(t.id, p.from) : modReplyBtn(t.id, "posts", i, p.from)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("")}</ul>
     ${m ? box("Reply", `<form class="form" id="rf"><textarea name="text" rows="4" maxlength="3000" required aria-label="Your reply"></textarea><button class="btn">Post reply</button></form>`) : `<p><a href="#/signin">Sign in</a> to reply.</p>`}
   </div>`;
   root.querySelector("#rf")?.addEventListener("submit", async (e) => {
@@ -166,7 +166,7 @@ export function classifiedsPage(root, _p, query) {
     <div class="subtabs"><a href="#/classifieds" class="${!c ? "on" : ""}">All</a>${CL_CATS.map(([k, l]) => `<a href="#/classifieds?c=${k}" class="${c === k ? "on" : ""}">${l}</a>`).join("")}</div>
     <div class="cols-2 wide-left">
       ${box(`${list.length} ad${list.length === 1 ? "" : "s"}`, list.length ? `<ul class="ad-list">${list.map((x) => { const u = S.user(x.by); return `<li><div class="ad-top"><b class="ad-title">${esc(x.title)}</b> <span class="tag">${esc(catName(x.cat))}</span></div><p>${escLines(x.body)}</p><div class="tiny">📍 ${esc(x.where || "")} · posted ${ago(x.ts)} by ${nameLink(u)}</div>
-        <div class="btn-row">${m && u && m.id !== u.id ? `<a class="btn btn-tiny" href="#/mail?to=${encodeURIComponent(u.handle)}">Reply to ad</a>` : ""}${m && u && m.id === u.id ? `<button class="btn btn-tiny btn-ghost" data-delad="${x.id}">Take down</button>` : ""}</div></li>`; }).join("")}</ul>` : empty("No ads here yet."))}
+        <div class="btn-row">${m && u && m.id !== u.id ? `<a class="btn btn-tiny" href="#/mail?to=${encodeURIComponent(u.handle)}">Reply to ad</a>` : ""}${m && u && m.id === u.id ? `<button class="btn btn-tiny btn-ghost" data-delad="${x.id}">Take down</button>` : modBtn(x.id, x.by)}</div></li>`; }).join("")}</ul>` : empty("No ads here yet."))}
       ${m ? box("Post an ad", `<form class="form" id="af">
         <label>Category<select name="cat">${CL_CATS.map(([k, l]) => `<option value="${k}" ${k === c ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label>Title<input name="title" maxlength="80" required></label>

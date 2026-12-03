@@ -76,7 +76,9 @@ const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Mat
 
 /** The big player on music pages: cover, back/play/skip, a time bar, and the full track list. */
 export function bigPlayer(owner, label = "") {
-  const songs = owner.band.songs.map((s, i) => ({ s, i })).filter((x) => !x.s.embed);
+  // our tunes, plus Apple Music songs (played as a 30-second preview)
+  const songs = owner.band.songs.map((s, i) => ({ s, i })).filter((x) => !x.s.embed || (x.s.service === "apple" && x.s.preview));
+  const durOf = (s) => (s.preview ? 30 : songLength(s.seed));
   if (!songs.length) return "";
   const first = songs[0];
   const total = owner.band.songs.reduce((a, s) => a + (s.plays || 0), 0);
@@ -84,7 +86,7 @@ export function bigPlayer(owner, label = "") {
   const playingKey = songs.map((x) => trackKey(owner, x.i)).find((k) => T.isPlaying(k));
   const cur = playingKey ? songs.find((x) => trackKey(owner, x.i) === playingKey) : first;
   const playing = !!playingKey;
-  return `<div class="player bp ${playing ? "is-playing" : ""}" data-track-key="${esc(trackKey(owner, cur.i))}" data-user="${esc(owner.id)}" data-seed="${esc(cur.s.seed)}" data-dur="${songLength(cur.s.seed)}" data-file="">
+  return `<div class="player bp ${playing ? "is-playing" : ""}" data-track-key="${esc(trackKey(owner, cur.i))}" data-user="${esc(owner.id)}" data-seed="${esc(cur.s.seed || "")}" data-dur="${durOf(cur.s)}" data-preview="${esc(cur.s.preview || "")}" data-file="">
     <div class="bp-top">
       <img class="bp-art" src="${picOf(owner)}" alt="">
       <div class="bp-main">
@@ -100,7 +102,7 @@ export function bigPlayer(owner, label = "") {
         <div class="bp-time"><span class="bp-cur">00:00</span><div class="bp-bar"><i></i></div><span class="bp-dur">${mmss(songLength(cur.s.seed))}</span></div>
       </div>
     </div>
-    <ol class="bp-list">${songs.map(({ s, i }) => `<li class="${i === cur.i ? "on" : ""}" data-i="${i}"><button class="bp-pick" data-i="${i}" data-seed="${esc(s.seed)}" data-name="${esc(s.name)}"><span class="bp-name">${esc(s.name)}</span><span class="bp-by">by ${esc(owner.name)}</span></button><span class="bp-plays">${num(s.plays || 0)} plays</span><span class="bp-chips">${songChips(owner, s, false)}</span></li>`).join("")}</ol>
+    <ol class="bp-list">${songs.map(({ s, i }) => `<li class="${i === cur.i ? "on" : ""}" data-i="${i}"><button class="bp-pick" data-i="${i}" data-seed="${esc(s.seed || "")}" data-name="${esc(s.name)}" data-preview="${esc(s.preview || "")}" data-dur="${durOf(s)}"><span class="bp-name">${esc(s.name)}</span><span class="bp-by">by ${esc(owner.name)}</span></button><span class="bp-plays">${num(s.plays || 0)} plays</span><span class="bp-chips">${songChips(owner, s, false)}</span></li>`).join("")}</ol>
     <div class="bp-foot"><span>Plays today: <b>${num(owner.band.playsToday)}</b></span><span>Total plays: <b>${num(total)}</b></span></div>
   </div>`;
 }
@@ -113,7 +115,8 @@ function wireBigPlayers(root) {
       const i = Number(btn.dataset.i);
       bp.dataset.trackKey = trackKey(owner, i);
       bp.dataset.seed = btn.dataset.seed;
-      bp.dataset.dur = songLength(btn.dataset.seed);
+      bp.dataset.preview = btn.dataset.preview || "";
+      bp.dataset.dur = btn.dataset.dur || songLength(btn.dataset.seed);
       const cv = bp.querySelector(".lcd-screen");
       cv.dataset.title = btn.dataset.name;
       bp.querySelector(".bp-dur").textContent = mmss(Number(bp.dataset.dur));
@@ -157,7 +160,10 @@ export function wirePlayers(root, onPlay) {
     const m = S.me();
     const owner = S.user(b.dataset.owner);
     if (!m || !owner) return;
-    m.track = { seed: b.dataset.seed, name: b.dataset.name, by: owner.name, from: owner.id, file: "" };
+    const src = owner.band?.songs?.find((x) => (x.seed && x.seed === b.dataset.seed) || x.name === b.dataset.name);
+    m.track = src?.preview
+      ? { seed: "", name: src.name, by: owner.name, from: owner.id, file: "", service: "apple", embed: src.embed, link: src.link, preview: src.preview }
+      : { seed: b.dataset.seed, name: b.dataset.name, by: owner.name, from: owner.id, file: "" };
     S.save();
     toast(`"${b.dataset.name}" is now your Page Track!`);
     b.outerHTML = `<span class="p-chip done">on my page</span>`;
@@ -187,6 +193,17 @@ T.onChange((key) => {
     }
   });
 });
+
+/** Founder-only "Remove" button for any post (comment, Blast, pic, topic…). */
+export function modBtn(id, by) {
+  if (!S.isFounder() || !id || by === S.me()?.id) return "";
+  return `<button class="link-btn mod-btn" data-mod="${esc(id)}" title="Founder: remove this">🛡 Remove</button>`;
+}
+/** Founder-only button to remove one reply inside a blog post / pic / topic / group board. */
+export function modReplyBtn(id, list, index, by) {
+  if (!S.isFounder() || by === S.me()?.id) return "";
+  return `<button class="link-btn mod-btn" data-modreply="${esc(id)}" data-list="${list}" data-index="${index}" title="Founder: remove this reply">🛡 Remove</button>`;
+}
 
 export function box(title, body, cls = "", right = "") {
   return `<section class="box ${cls}"><header class="box-head"><h2>${title}</h2>${right}</header><div class="box-body">${body}</div></section>`;

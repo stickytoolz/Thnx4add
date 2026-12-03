@@ -223,6 +223,16 @@ export function editPage(root) {
         }
       }
       m.band.songs = songs.length ? songs : [{ name: "Demo Song", seed: m.handle + "0", plays: 0 }];
+      // Apple Music songs: look up the name and 30-second preview for the band player
+      m.band.songs.forEach((sg) => {
+        if (sg.service !== "apple" || sg.preview) return;
+        const want = sg.embed;
+        S.appleSong(appleSongId(sg.link || sg.embed)).then((x) => {
+          if (!x || sg.embed !== want) return;
+          Object.assign(sg, { preview: x.preview, link: x.link || sg.link, name: sg.name && !/^Song \d+$/.test(sg.name) ? sg.name : x.name });
+          S.save();
+        });
+      });
     } else {
       m.wantToMeet = v("wantToMeet").slice(0, 600);
       for (const k of ["general", "music", "movies", "tv", "books", "heroes"]) m.interests[k] = v("i_" + k).slice(0, 400);
@@ -414,6 +424,9 @@ export function settingsPage(root) {
       <label class="check"><input type="checkbox" name="approve" ${m.approveComments ? "checked" : ""}> I approve comments before they show up</label>
       <label class="check"><input type="checkbox" name="autoplay" ${m.autoplayOff ? "" : "checked"}> Play Page Tracks automatically when I open a page</label>
       <label class="check"><input type="checkbox" name="rating" ${m.ratingOff ? "" : "checked"}> Let people rate my page (1 to 10)</label>
+      <label class="check"><input type="checkbox" name="dmfriends" ${m.dmFriendsOnly ? "checked" : ""}> Only friends can send me mail and chat</label>
+      <label class="check"><input type="checkbox" name="showviews" ${m.showInViews ? "checked" : ""}> Show my name in "Who viewed me" when I visit someone's page</label>
+      <label class="check"><input type="checkbox" name="tame" ${m.showStrongLanguage ? "" : "checked"}> Hide swear words and slurs (shows them as ★★★)</label>
       <button class="btn">Save</button></form>`)}
     ${box("Look & feel", `<form id="lookf" class="form">
       <label class="check"><input type="checkbox" name="classic" ${classicOn() ? "checked" : ""}> Classic mode: smaller, packed-in 2006-style pages</label>
@@ -430,6 +443,9 @@ export function settingsPage(root) {
     m.approveComments = e.target.approve.checked;
     m.autoplayOff = !e.target.autoplay.checked;
     m.ratingOff = !e.target.rating.checked;
+    m.dmFriendsOnly = e.target.dmfriends.checked;
+    m.showInViews = e.target.showviews.checked;
+    m.showStrongLanguage = !e.target.tame.checked;
     S.save();
     toast("Settings saved!");
   });

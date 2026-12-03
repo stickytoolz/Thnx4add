@@ -1,7 +1,7 @@
 // Friends, add requests, mail, blasts (messages to all your friends) and blogs.
 import { esc, escLines, ago, num, fmtDateTime, toast, uid } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, needSignIn, empty, link } from "../ui.js";
+import { box, pic, nameLink, personCard, needSignIn, empty, link, modBtn, modReplyBtn } from "../ui.js";
 import { render, go } from "../app.js";
 import { surveyQuestions, surveyBody, SURVEY_TEMPLATES } from "../drama.js";
 import { everyoneBlasts, audienceTag, audiencePicker } from "./home.js";
@@ -169,7 +169,7 @@ export function blastsPage(root, [id], query) {
       ${qs ? `<details class="survey-take" ${query.get("take") ? "open" : ""}><summary class="btn btn-small btn-alt">📝 Take this survey (${qs.length} questions)</summary>
         <form class="form" id="sv">${qs.map((q, i) => `<label>${i + 1}. ${esc(q)}<input name="q${i}" maxlength="120"></label>`).join("")}
         <button class="btn">Post my answers as a Blast</button></form></details>` : ""}
-      <div class="btn-row"><button class="btn btn-small" data-act="repost">Repost to my friends</button>${b.from === m.id ? `<button class="btn btn-small btn-ghost" data-act="del">Delete</button>` : `<a class="btn btn-small btn-alt" href="#/mail?to=${encodeURIComponent(u.handle)}&re=">Reply privately</a>`}</div>`)}</div>`;
+      <div class="btn-row"><button class="btn btn-small" data-act="repost">Repost to my friends</button>${b.from === m.id ? `<button class="btn btn-small btn-ghost" data-act="del">Delete</button>` : `<a class="btn btn-small btn-alt" href="#/mail?to=${encodeURIComponent(u.handle)}&re=">Reply privately</a>`}${modBtn(b.id, b.from)}</div>`)}</div>`;
     root.querySelector("[data-act=repost]").addEventListener("click", () => {
       S.add("blasts", { id: uid("bl"), from: m.id, ts: Date.now(), subject: b.subject.startsWith("RE: ") ? b.subject : "RE: " + b.subject, body: b.body, repostOf: b.repostOf || b.id });
       toast("Reposted to all your friends!");
@@ -194,7 +194,7 @@ export function blastsPage(root, [id], query) {
     ${box("Post a Blast", `<p class="tiny">Send it to <b>your friends</b>, or share it with <b>everyone</b> on thnx4add. Surveys, show flyers, "repost this"… you know the drill.</p>
       <div class="survey-templates"><span class="tiny">Start a survey:</span>${SURVEY_TEMPLATES.map(([t], i) => `<button type="button" class="btn btn-tiny btn-alt" data-tpl="${i}">${esc(t)}</button>`).join("")}</div>
       <form class="form" id="bf"><label>Subject<input name="subject" maxlength="80" required></label><label>Message<textarea name="body" rows="5" maxlength="4000" required></textarea></label>${audiencePicker()}<button class="btn">Send Blast</button></form>`)}
-    ${box(tab === "everyone" ? "Blasts for everyone" : "Blasts from your friends", list.length ? `<ul class="blast-list">${list.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a> ${audienceTag(b)}${surveyQuestions(b.body) ? ` <a class="tag tag-survey" href="#/blasts/${b.id}?take=1">📝 survey</a>` : ""}<div class="tiny">from ${nameLink(u)} · ${ago(b.ts)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."))}
+    ${box(tab === "everyone" ? "Blasts for everyone" : "Blasts from your friends", list.length ? `<ul class="blast-list">${list.map((b) => { const u = S.user(b.from); return `<li>${pic(u, "xs")}<div><a href="#/blasts/${b.id}" class="blast-subj">${esc(b.subject)}</a> ${audienceTag(b)}${surveyQuestions(b.body) ? ` <a class="tag tag-survey" href="#/blasts/${b.id}?take=1">📝 survey</a>` : ""}<div class="tiny">from ${nameLink(u)} · ${ago(b.ts)} ${modBtn(b.id, b.from)}</div></div></li>`; }).join("")}</ul>` : empty("No blasts yet."))}
   </div>`;
   if (query.get("new")) root.querySelector("#bf [name=subject]").focus();
   root.querySelectorAll("[data-tpl]").forEach((btn) => btn.addEventListener("click", () => {
@@ -255,7 +255,7 @@ function postCard(p, u, m, short = false) {
     <div class="post-body">${escLines(short && p.body.length > 600 ? p.body.slice(0, 600) + "…" : p.body)}</div>
     <div class="post-foot"><button class="btn btn-tiny ${gave ? "btn-done" : ""}" data-props="${p.id}" ${!m || m.id === p.by ? "disabled" : ""}>👏 Props (${p.props.length})</button>
       <a href="#/post/${p.id}" class="tiny">${p.comments.length} comment${p.comments.length === 1 ? "" : "s"}</a>
-      ${m?.id === p.by ? `<button class="link-btn" data-delpost="${p.id}">Delete</button>` : ""}</div>`, "post");
+      ${m?.id === p.by ? `<button class="link-btn" data-delpost="${p.id}">Delete</button>` : modBtn(p.id, p.by)}</div>`, "post");
 }
 
 function wirePosts(root, m) {
@@ -282,7 +282,7 @@ export function postPage(root, [id]) {
     ${postCard(p, u, m)}
     ${box(`Comments (${p.comments.length})`, `
       ${m ? `<form class="form" id="pc"><textarea name="t" rows="3" maxlength="1000" placeholder="Say something nice…" aria-label="Comment"></textarea><button class="btn btn-small">Comment</button></form>` : `<p class="tiny"><a href="#/signin">Sign in</a> to comment.</p>`}
-      <ul class="comments">${p.comments.slice().sort((a, b) => b.ts - a.ts).map((c) => { const f = S.user(c.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(c.ts)}</div><p>${escLines(c.text)}</p></div></li>`; }).join("") || `<li>${empty("No comments yet.")}</li>`}</ul>`)}
+      <ul class="comments">${p.comments.map((c, i) => [c, i]).sort((a, b) => b[0].ts - a[0].ts).map(([c, i]) => { const f = S.user(c.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(c.ts)} ${modReplyBtn(p.id, "comments", i, c.from)}</div><p>${escLines(c.text)}</p></div></li>`; }).join("") || `<li>${empty("No comments yet.")}</li>`}</ul>`)}
   </div>`;
   root.querySelector("#pc")?.addEventListener("submit", async (e) => {
     e.preventDefault();

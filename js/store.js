@@ -250,6 +250,8 @@ function friendly(e) {
   if (/reserved/.test(msg)) return "That page address is reserved. Try another!";
   if (/docs_handle_idx|duplicate key/.test(msg)) return "That page address is taken. Try another!";
   if (/add you first/.test(msg)) return "They have to add you first.";
+  if (/only takes messages from friends/.test(msg)) return "This person only takes messages from friends. Send them an add first!";
+  if (/only the founder/.test(msg)) return "Only the founder can do that.";
   if (/too big/.test(msg)) return "That's too big to save.";
   if (/JWT|sign in/i.test(msg)) return "Please sign in again.";
   return "Couldn't save that. Check your connection and try again.";
@@ -521,6 +523,49 @@ async function doSignOut() {
   await sb.auth.signOut();
   myId = null;
   await fetchAll();
+}
+
+// ---------- forgot password: we email a 6-digit code, they type it here ----------
+export async function sendResetCode(email) {
+  const { error } = await sb.auth.resetPasswordForEmail(email);
+  return error ? { error: authMsg(error) } : {};
+}
+export async function resetWithCode(email, code, password) {
+  busy = true;
+  try {
+    const { data, error } = await sb.auth.verifyOtp({ email, token: code, type: "recovery" });
+    if (error) return { error: /expired|invalid/i.test(error.message || "") ? "That code didn't work or has expired. Send a new one." : authMsg(error) };
+    const { error: e2 } = await sb.auth.updateUser({ password });
+    if (e2) return { error: authMsg(e2) };
+    myId = data.user.id;
+    await fetchAll();
+    listen();
+    return { user: me() };
+  } finally { busy = false; }
+}
+
+// ---------- founder tools ----------
+export const isFounder = () => !!myId && founder()?.id === myId;
+export async function modRemove(id) {
+  const { error } = await sb.rpc("mod_remove", { p_id: id });
+  if (error) { errorFn?.(friendly(error)); return false; }
+  dropRow(id); rebuild(); return true;
+}
+export async function modRemoveReply(id, list, index) {
+  const { error } = await sb.rpc("mod_remove_reply", { p_id: id, p_list: list, p_index: index });
+  if (error) { errorFn?.(friendly(error)); return false; }
+  const { data } = await sb.from("docs").select("id,kind,owner,target,data").eq("id", id).maybeSingle();
+  if (data) putRow(data);
+  rebuild(); return true;
+}
+export async function modBan(userId) {
+  const { error } = await sb.rpc("mod_ban", { p_user: userId });
+  if (error) { errorFn?.(friendly(error)); return false; }
+  await fetchAll(); return true;
+}
+export async function recentViewers() {
+  const { data, error } = await sb.rpc("my_recent_viewers");
+  return error ? null : data;
 }
 
 export async function deleteMe() {

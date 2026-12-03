@@ -7,6 +7,7 @@ import { blankUser, MASCOT_ID, FOUNDER_ID } from "./seed.js";
 import { PRESETS, DEFAULT_PRESET } from "./themes.js";
 import { clearCustomCode } from "./customcode.js";
 import { startAltCaps } from "./altcaps.js";
+import { setTame } from "./tame.js";
 import { stopSparkles } from "./aboutcode.js";
 import { drawChat, chatWith } from "./chat.js";
 import * as P from "./push.js";
@@ -27,6 +28,7 @@ const routes = [
   [/^\/?$/, () => (S.me() ? homePage : landingPage)],
   [/^\/home$/, () => homePage],
   [/^\/signin$/, () => signInPage],
+  [/^\/forgot$/, () => forgotPage],
   [/^\/signup$/, () => signUpPage],
   [/^\/u\/([^/]+)$/, () => profilePage],
   [/^\/u\/([^/]+)\/friends$/, () => friendsPage],
@@ -77,6 +79,7 @@ export function render(opts = {}) {
   if (!S.isReady()) return;
   const keepY = opts.keepScroll ? window.scrollY : null;
   const { path, query } = parseHash();
+  setTame(!S.me()?.showStrongLanguage);
   drawTopBar();
   drawChat();
   const root = main();
@@ -284,7 +287,7 @@ function signInPage(root) {
       <label>Password<input name="pw" type="password" required autocomplete="current-password"></label>
       <p class="form-err" role="alert"></p>
       <button class="btn btn-big">Sign in</button>
-      <p class="tiny">New here? <a href="#/signup">Make a page</a>. Forgot your password? <a href="#/mail?to=pat">Message Pat</a> or email the site and we'll help.</p>
+      <p class="tiny"><a href="#/forgot">Forgot your password?</a> · New here? <a href="#/signup">Make a page</a></p>
     </form>`)}</div>`;
   const f = $("#si", root);
   f.addEventListener("submit", async (e) => {
@@ -300,6 +303,54 @@ function signInPage(root) {
     }
     toast(`Welcome back, ${r.user.name}!`);
     go("/home");
+  });
+}
+
+function forgotPage(root) {
+  root.innerHTML = `<div class="page narrow">${box("Forgot your password?", `
+    <form class="form" id="fp1">
+      <p>Type the email you signed up with. We'll email you a <b>6-digit code</b>.</p>
+      <label>Email<input name="email" type="email" required autocapitalize="off" spellcheck="false" autocomplete="username"></label>
+      <p class="form-err" role="alert"></p>
+      <button class="btn btn-big">Email me a code</button>
+    </form>
+    <form class="form" id="fp2" hidden>
+      <p>Check your email (and spam folder) for the code.</p>
+      <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>
+      <label>New password<input name="pw" type="password" minlength="8" required autocomplete="new-password"></label>
+      <p class="form-err" role="alert"></p>
+      <button class="btn btn-big">Set new password</button>
+      <p class="tiny"><button type="button" class="link-btn" data-act="again">Send a new code</button></p>
+    </form>`)}</div>`;
+  const f1 = $("#fp1", root), f2 = $("#fp2", root);
+  let email = "";
+  const send = async () => {
+    const r = await S.sendResetCode(email);
+    if (r.error) return ($(".form-err", f1).textContent = r.error);
+    f1.hidden = true;
+    f2.hidden = false;
+    f2.code.focus();
+    toast("Code sent! Check your email.");
+  };
+  f1.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    email = f1.email.value.trim();
+    if (!email) return;
+    f1.querySelector("button").disabled = true;
+    await send();
+    f1.querySelector("button").disabled = false;
+  });
+  f2.querySelector("[data-act=again]").addEventListener("click", send);
+  f2.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (f2.pw.value.length < 8) return ($(".form-err", f2).textContent = "Password needs at least 8 characters.");
+    const btn = f2.querySelector("button.btn-big");
+    btn.disabled = true;
+    const r = await S.resetWithCode(email, f2.code.value.replace(/\s/g, ""), f2.pw.value);
+    btn.disabled = false;
+    if (r.error) return ($(".form-err", f2).textContent = r.error);
+    toast("Password changed! You're signed in.");
+    go(r.user ? "/home" : "/signin");
   });
 }
 
@@ -325,6 +376,24 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("a[href^='#/']");
   if (a && a.getAttribute("href") === location.hash) render();
 });
+
+// Founder tools: remove a post / reply, ban a page
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-mod], [data-modreply], [data-ban]");
+  if (!b || !S.isFounder()) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (b.dataset.ban) {
+    const u = S.user(b.dataset.ban);
+    if (!u || !confirm(`Ban ${u.name} (@${u.handle})?\n\nThis deletes their page, everything they posted, and their login, and stops that email from signing up again. This can't be undone.`)) return;
+    if (prompt(`Type ${u.handle} to confirm`) !== u.handle) return toast("Not banned.");
+    if (await S.modBan(u.id)) { toast(`${u.name} was banned.`); go("/home"); }
+    return;
+  }
+  if (!confirm("Remove this for everyone?")) return;
+  const ok = b.dataset.mod ? await S.modRemove(b.dataset.mod) : await S.modRemoveReply(b.dataset.modreply, b.dataset.list, Number(b.dataset.index));
+  if (ok) { toast("Removed."); render({ keepScroll: true }); }
+}, true);
 
 // Tapping anywhere else (or pressing Esc) closes the account menu
 function closeAcctMenu() {

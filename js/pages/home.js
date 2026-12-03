@@ -1,11 +1,10 @@
 // Your home dashboard after signing in.
 import { esc, escLines, ago, num, toast, uid } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, needSignIn, empty, link, isMusic, photoSrc } from "../ui.js";
+import { box, pic, nameLink, personCard, needSignIn, empty, link, isMusic, photoSrc, modBtn } from "../ui.js";
 import { surveyQuestions } from "../drama.js";
 import { render } from "../app.js";
 import { topDrama, badgesHtml, topSpots } from "../drama.js";
-import { importBox, runImport, dismissImport } from "../importold.js";
 import { homeNotifBox, wireHome } from "../pushui.js";
 
 let feedSize = 25;
@@ -47,7 +46,7 @@ function feedHtml(x, m) {
       ${long ? `<a class="tiny" href="#/blasts/${b.id}">Read the whole thing →</a>` : ""}
       <div class="fd-acts">
         ${survey ? `<a class="btn btn-tiny" href="#/blasts/${b.id}?take=1">📝 Take survey</a>` : ""}
-        ${b.from !== m.id ? `<button class="btn btn-tiny btn-alt" data-repost="${b.id}">🔁 Repost</button><a class="btn btn-tiny btn-alt" href="#/mail?to=${encodeURIComponent(u.handle)}">✉ Reply</a>` : `<button class="link-btn tiny" data-delblast="${b.id}">Delete</button>`}
+        ${b.from !== m.id ? `<button class="btn btn-tiny btn-alt" data-repost="${b.id}">🔁 Repost</button><a class="btn btn-tiny btn-alt" href="#/mail?to=${encodeURIComponent(u.handle)}">✉ Reply</a>` : `<button class="link-btn tiny" data-delblast="${b.id}">Delete</button>`}${modBtn(b.id, b.from)}
       </div></li>`;
   }
   if (x.kind === "status") return `<li class="fd fd-status">${head(`<span class="fd-what">is</span> <b class="fd-quote">${esc(u.status)}</b>`)}</li>`;
@@ -126,10 +125,10 @@ export function homePage(root) {
         ${box("👀 Page views", `<div class="pv-live"><i></i><b data-pv="live">…</b> on your page right now</div>
           <table class="kv pv-table"><tr><th>Last 24 hours</th><td data-pv="day">…</td></tr><tr><th>Last 7 days</th><td data-pv="week">…</td></tr><tr><th>Last 30 days</th><td data-pv="month">…</td></tr><tr><th>All time</th><td data-pv="all">…</td></tr></table>
           <p class="tiny">Only the last 24 hours shows on your page. The rest is just for you.</p>`)}
+        ${box("Who viewed me", `<div class="who-list" data-who>…</div><p class="tiny">Only shows people who turned on "Show my name in Who viewed me" in their Settings. ${m.showInViews ? "" : `You're hidden when you visit others. <a href="#/settings">Change</a>`}</p>`)}
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
       <div class="home-main">
-        ${importBox()}
         ${alerts.length ? `<section class="alerts">${alerts.map((a) => `<div class="alert">${a}</div>`).join("")}</section>` : ""}
         ${box("Top 7", `${badgesHtml(m.id, { you: true, max: 3 }) || `<p class="tiny">You're in <b>${spots.length}</b> people's Top friends.</p>`}
           ${drama.length ? `<ul class="drama">${drama.slice(0, 3).map((x) => `<li>${x.text} <span class="tiny">${ago(x.ts)}</span></li>`).join("")}</ul>` : `<p class="tiny">Nothing new yet… check back later 👀</p>`}
@@ -156,10 +155,14 @@ export function homePage(root) {
     </div>
   </div>`;
 
-  root.querySelector("[data-act=import]")?.addEventListener("click", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
   wireHome(root);
   fillViews(root);
-  root.querySelector("[data-act=noimport]")?.addEventListener("click", () => { dismissImport(); render(); });
+  S.recentViewers().then((list) => {
+    const el = root.querySelector("[data-who]");
+    if (!el) return;
+    const people = (list || []).map((x) => ({ u: S.user(x.id), at: x.at })).filter((x) => x.u);
+    el.innerHTML = people.length ? `<ul class="plain who-viewed">${people.map(({ u, at }) => `<li>${pic(u, "xs")} ${nameLink(u)} <span class="tiny">${ago(at)}</span></li>`).join("")}</ul>` : `<p class="tiny">Nobody to show yet.</p>`;
+  });
   const bf = root.querySelector("#blastf");
   bf.body.addEventListener("focus", () => { bf.subject.hidden = false; bf.body.rows = 4; });
   bf.addEventListener("submit", (e) => {

@@ -1,7 +1,7 @@
 // Browse, Groups, Events, Pics and the About page.
 import { esc, escLines, ago, ageFrom, num, fmtDate, fmtDateTime, toast, uid, shrinkImage } from "../util.js";
 import * as S from "../store.js";
-import { box, pic, nameLink, personCard, needSignIn, empty, link, player, wirePlayers, trackKey, photoSrc, onNowBadge } from "../ui.js";
+import { box, pic, nameLink, personCard, needSignIn, empty, link, player, wirePlayers, trackKey, photoSrc, onNowBadge, modReplyBtn, modBtn } from "../ui.js";
 import { render, go } from "../app.js";
 import { logoMark } from "../art.js";
 
@@ -16,7 +16,7 @@ export function browsePage(root, _p, query) {
   const sort = query.get("sort") || "new";
   const m = S.me();
   let list = S.users().filter((u) => u.id !== m?.id && !(m && S.isBlocked(u.id, m.id)));
-  if (q) list = list.filter((u) => [u.name, u.handle, u.headline, u.city, u.band?.genre, Object.values(u.interests).join(" ")].join(" ").toLowerCase().includes(q));
+  if (q) list = list.filter((u) => [u.name, u.handle, u.headline, u.city, u.band?.genre, Object.values(u.interests || {}).join(" "), (u.schools || []).map((x) => x.name).join(" "), (u.work || []).map((x) => x.name).join(" "), u.details?.hometown].join(" ").toLowerCase().includes(q));
   if (kind !== "all") list = list.filter((u) => u.kind === kind);
   if (on) list = list.filter((u) => u.onNow);
   if (pics) list = list.filter((u) => S.data().photos.some((p) => p.by === u.id));
@@ -27,7 +27,7 @@ export function browsePage(root, _p, query) {
     <h1 class="page-title">Browse</h1>
     <div class="browse-grid">
       ${box("Filter", `<form class="form" id="bf">
-        <label>Search<input name="q" value="${esc(q)}" placeholder="name, interest, city…"></label>
+        <label>Search<input name="q" value="${esc(q)}" placeholder="name, school, interest, city…"></label>
         <label>Show<select name="kind"><option value="all">Everyone</option><option value="person" ${kind === "person" ? "selected" : ""}>People</option><option value="band" ${kind === "band" ? "selected" : ""}>Music, comedy & film</option></select></label>
         <label>City or state<input name="place" value="${esc(place)}"></label>
         <div class="row2"><label>Age from<input type="number" name="min" min="13" max="99" value="${min}"></label><label>to<input type="number" name="max" min="13" max="99" value="${max}"></label></div>
@@ -70,11 +70,11 @@ export function groupPage(root, [id]) {
   const member = m && g.members.includes(m.id);
   root.innerHTML = `<div class="page">
     <p class="crumbs"><a href="#/groups">← All groups</a></p>
-    <h1 class="page-title">${esc(g.name)}</h1><p class="lead">${escLines(g.about)} <span class="tag">${esc(g.cat)}</span></p>
+    <h1 class="page-title">${esc(g.name)}</h1><p class="lead">${escLines(g.about)} <span class="tag">${esc(g.cat)}</span> ${modBtn(g.id, g.by)}</p>
     <p>${m ? `<button class="btn ${member ? "btn-done" : ""}" data-act="join">${member ? "✓ Member (leave)" : "Join group"}</button>` : `<a class="btn" href="#/signin">Sign in to join</a>`}</p>
     <div class="cols-2 wide-left">
       ${box("Board", `${member ? `<form class="form" id="gp"><textarea name="t" rows="3" maxlength="1000" placeholder="Post to the group…" aria-label="Post"></textarea><button class="btn btn-small">Post</button></form>` : ""}
-        <ul class="comments">${g.posts.slice().sort((a, b) => b.ts - a.ts).map((p) => { const f = S.user(p.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(p.ts)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("") || `<li>${empty("No posts yet.")}</li>`}</ul>`)}
+        <ul class="comments">${g.posts.map((p, i) => [p, i]).sort((a, b) => b[0].ts - a[0].ts).map(([p, i]) => { const f = S.user(p.from); return `<li class="comment"><div class="c-who">${pic(f, "sm")}<div class="tiny">${nameLink(f)}</div></div><div class="c-body"><div class="c-meta">${ago(p.ts)} ${modReplyBtn(g.id, "posts", i, p.from)}</div><p>${escLines(p.text)}</p></div></li>`; }).join("") || `<li>${empty("No posts yet.")}</li>`}</ul>`)}
       ${box(`Members (${g.members.length})`, `<div class="grid-people small">${g.members.map(S.user).filter(Boolean).map((u) => personCard(u)).join("")}</div>`)}
     </div></div>`;
   root.querySelector("[data-act=join]")?.addEventListener("click", async () => {
@@ -120,7 +120,7 @@ export function eventPage(root, [id]) {
   const invitable = m ? S.friendsOf(m.id).filter((f) => !ev.invited.includes(f.id) && !ev.going.includes(f.id) && f.kind !== "mascot") : [];
   root.innerHTML = `<div class="page">
     <p class="crumbs"><a href="#/events">← All events</a></p>
-    <h1 class="page-title">${esc(ev.title)}</h1>
+    <h1 class="page-title">${esc(ev.title)}</h1>${modBtn(ev.id, ev.by)}
     <p class="lead">📅 ${fmtDateTime(ev.when)} · 📍 ${esc(ev.where)} · hosted by ${nameLink(S.user(ev.by))}</p>
     <p>${escLines(ev.about)}</p>
     ${m ? `<div class="btn-row rsvp"><button class="btn ${rsvp === "going" ? "btn-done" : ""}" data-rsvp="going">I'm going</button><button class="btn btn-alt ${rsvp === "maybe" ? "btn-done" : ""}" data-rsvp="maybe">Maybe</button><button class="btn btn-ghost" data-rsvp="">Can't go</button></div>` : ""}
@@ -161,8 +161,8 @@ export function picsPage(root, [handle], query) {
     ${isMe ? box("Add a pic", `<form class="form inline wrap" id="up"><label class="btn btn-alt file-btn">Choose pic<input type="file" name="f" accept="image/*" hidden></label><input name="cap" maxlength="80" placeholder="Caption" aria-label="Caption"><input name="album" maxlength="30" placeholder="Album (e.g. Summer)" aria-label="Album" list="albums"><datalist id="albums">${albums.map((a) => `<option value="${esc(a)}">`).join("")}</datalist><button class="btn">Upload</button></form><p class="tiny">Only upload pics you took or have permission to share.</p>`) : ""}
     ${open ? box(esc(open.caption || "Pic"), `<div class="pic-view"><img src="${photoSrc(open)}" alt="${esc(open.caption)}"><div>
       <p class="tiny">${esc(open.album)} · ${ago(open.ts)}</p>
-      ${isMe ? `<div class="btn-row"><button class="btn btn-small btn-alt" data-act="default">Make this my main pic</button><button class="btn btn-small btn-ghost" data-act="delpic">Delete</button></div>` : ""}
-      <ul class="comments">${open.comments.map((c) => { const f = S.user(c.from); return `<li class="comment"><div class="c-who">${pic(f, "xs")}</div><div class="c-body"><div class="c-meta">${nameLink(f)} · ${ago(c.ts)}</div><p>${escLines(c.text)}</p></div></li>`; }).join("")}</ul>
+      ${isMe ? `<div class="btn-row"><button class="btn btn-small btn-alt" data-act="default">Make this my main pic</button><button class="btn btn-small btn-ghost" data-act="delpic">Delete</button></div>` : modBtn(open.id, open.by)}
+      <ul class="comments">${open.comments.map((c, i) => { const f = S.user(c.from); return `<li class="comment"><div class="c-who">${pic(f, "xs")}</div><div class="c-body"><div class="c-meta">${nameLink(f)} · ${ago(c.ts)} ${modReplyBtn(open.id, "comments", i, c.from)}</div><p>${escLines(c.text)}</p></div></li>`; }).join("")}</ul>
       ${m ? `<form class="form inline" id="pc"><input name="t" maxlength="300" placeholder="Comment on this pic…" aria-label="Comment"><button class="btn btn-small">Post</button></form>` : ""}
       </div></div>`) : ""}
     <div class="pic-grid">${shown.map((p) => `<a href="#/u/${h}/pics?${album ? `a=${encodeURIComponent(album)}&` : ""}p=${p.id}" class="pic-tile ${open?.id === p.id ? "on" : ""}"><img src="${photoSrc(p)}" alt="${esc(p.caption)}" loading="lazy"><span>${esc(p.caption)}</span>${p.comments.length ? `<b class="count">${p.comments.length}</b>` : ""}</a>`).join("") || empty("No pics yet.")}</div>

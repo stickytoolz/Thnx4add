@@ -1,5 +1,6 @@
 // Small helpers shared by every page of the demo.
 import { PICS_URL } from "./config.js";
+import { tame } from "./tame.js";
 
 /** Escapes text so it can never become HTML or script. */
 export function esc(s) {
@@ -8,7 +9,7 @@ export function esc(s) {
 
 /** Escaped text with line breaks kept. */
 export function escLines(s) {
-  return esc(s).replace(/\n/g, "<br>");
+  return esc(tame(s ?? "")).replace(/\n/g, "<br>");
 }
 
 export const $ = (sel, root = document) => root.querySelector(sel);
