@@ -52,7 +52,9 @@ function keyBytes(b64) {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }
 async function getSub(create) {
-  reg = reg || (await navigator.serviceWorker.ready);
+  // never wait forever: if the helper didn't load, there's no subscription to find
+  reg = reg || (await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 3000))]));
+  if (!reg) return null;
   let sub = await reg.pushManager.getSubscription();
   if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) });
   return sub;
@@ -90,6 +92,7 @@ export async function updateKinds(k) {
 
 /** Turn off on this phone (also used when signing out, so the next person doesn't get your alerts). */
 export async function disable({ keepSubscription = false } = {}) {
+  if (!supported() || permission() !== "granted") return;
   try {
     const sub = await getSub(false);
     if (!sub) return;

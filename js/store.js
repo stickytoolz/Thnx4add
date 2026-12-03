@@ -22,7 +22,7 @@ const LISTS = {
 };
 const KINDS = ["user", ...Object.keys(LISTS), "topic"];
 // things worked out on this device that are never saved
-const LOCAL_FIELDS = ["blocked", "rating", "onNow", "pw", "email"];
+const LOCAL_FIELDS = ["blocked", "rating", "onNow", "pw", "email", "views"]; // view counts live in a private table
 
 /** JSON with keys in a fixed order, so the same data always gives the same text. */
 function stable(v) {
@@ -268,6 +268,25 @@ export async function act(action, id, payload = {}) {
 export function onSave(fn) { subs.add(fn); }
 export const storageWorks = () => true;
 export const isReady = () => ready;
+
+// ---------- page views (counts are private except the last 24 hours) ----------
+const viewSession = (() => {
+  try {
+    let id = sessionStorage.getItem("t4a-vs");
+    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("t4a-vs", id); }
+    return id;
+  } catch { return Math.random().toString(36).slice(2); }
+})();
+export function viewPage(pageId) { return sb.rpc("view_page", { p_page: pageId, p_session: viewSession }).then(() => {}, () => {}); }
+export function viewPing(pageId) { sb.rpc("view_ping", { p_page: pageId, p_session: viewSession }).then(() => {}, () => {}); }
+export async function views24(pageId) {
+  const { data, error } = await sb.rpc("views_24h", { p_page: pageId });
+  return error ? null : data;
+}
+export async function myViewStats() {
+  const { data, error } = await sb.rpc("my_view_stats");
+  return error ? null : data;
+}
 
 // ---------- Apple Music song info (name, artist, 30-second preview) ----------
 const appleCache = new Map();

@@ -22,7 +22,7 @@ export function browsePage(root, _p, query) {
   if (pics) list = list.filter((u) => S.data().photos.some((p) => p.by === u.id));
   if (place) list = list.filter((u) => `${u.city} ${u.region}`.toLowerCase().includes(place));
   list = list.filter((u) => { const a = ageFrom(u.birthday); return a === null || (a >= min && a <= max); });
-  list.sort(sort === "views" ? (a, b) => b.views - a.views : sort === "seen" ? (a, b) => b.lastLogin - a.lastLogin : (a, b) => b.joined - a.joined);
+  list.sort(sort === "seen" ? (a, b) => b.lastLogin - a.lastLogin : (a, b) => b.joined - a.joined);
   root.innerHTML = `<div class="page">
     <h1 class="page-title">Browse</h1>
     <div class="browse-grid">
@@ -33,7 +33,7 @@ export function browsePage(root, _p, query) {
         <div class="row2"><label>Age from<input type="number" name="min" min="13" max="99" value="${min}"></label><label>to<input type="number" name="max" min="13" max="99" value="${max}"></label></div>
         <label class="check"><input type="checkbox" name="on" value="1" ${on ? "checked" : ""}> On now</label>
         <label class="check"><input type="checkbox" name="pics" value="1" ${pics ? "checked" : ""}> Has pics</label>
-        <label>Sort by<select name="sort"><option value="new">Newest</option><option value="seen" ${sort === "seen" ? "selected" : ""}>Last seen</option><option value="views" ${sort === "views" ? "selected" : ""}>Most views</option></select></label>
+        <label>Sort by<select name="sort"><option value="new">Newest</option><option value="seen" ${sort === "seen" ? "selected" : ""}>Last seen</option></select></label>
         <button class="btn">Show me</button></form>`)}
       ${box(`${list.length} found`, `<div class="grid-people">${list.map((u) => personCard(u, `<div class="tiny">${u.kind === "band" ? esc(u.band.genre) : [ageFrom(u.birthday), esc(u.city)].filter(Boolean).join(" · ")}</div><div class="tiny">${onNowBadge(u)}</div>`)).join("") || empty("Nobody matches. Try fewer filters.")}</div>`)}
     </div></div>`;

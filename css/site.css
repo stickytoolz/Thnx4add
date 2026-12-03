@@ -870,3 +870,7 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .pv { display: flex; align-items: baseline; gap: 8px; }
 .pv b { font: 900 2.2rem/1 var(--head); color: var(--pink); }
 .pv span { font-weight: 700; }
+.pv-live { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 8px; }
+.pv-live b { font: 900 1.6rem/1 var(--head); color: var(--pink); }
+.pv-live i { width: 10px; height: 10px; border-radius: 50%; background: #18c84a; animation: t4a-pulse 1.4s infinite; }
+.pv-table td { font-weight: 800; text-align: right; }

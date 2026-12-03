@@ -175,7 +175,7 @@ function drawTopBar() {
   acctMenu?.addEventListener("click", (e) => { if (e.target.closest("a")) closeAcct(); });
   bar.querySelector("[data-act=signout]")?.addEventListener("click", async () => {
     T.stop();
-    await P.disable();
+    await Promise.race([P.disable(), new Promise((r) => setTimeout(r, 3000))]);
     await S.signOut();
     toast("Signed out. See ya!");
     go("/");

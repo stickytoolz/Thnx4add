@@ -57,6 +57,19 @@ function feedHtml(x, m) {
   return "";
 }
 
+let pvTimer = 0;
+function fillViews(root) {
+  const run = async () => {
+    if (!root.isConnected || !location.hash.replace(/^#/, "").match(/^\/?(home)?$/)) return clearInterval(pvTimer);
+    const st = await S.myViewStats();
+    if (!st) return;
+    root.querySelectorAll("[data-pv]").forEach((el) => { el.textContent = num(st[el.dataset.pv] ?? 0); });
+  };
+  clearInterval(pvTimer);
+  run();
+  pvTimer = setInterval(run, 30000);
+}
+
 export function homePage(root) {
   const m = S.me();
   if (!m) return (root.innerHTML = needSignIn());
@@ -98,7 +111,7 @@ export function homePage(root) {
         <section class="box me-card">
           <div class="me-top">${pic(m, "lg")}<div><h1 class="hello">Hey, ${esc(m.name)}!</h1>
             <div class="tiny">${esc(m.moodFace)} Mood: ${esc(m.mood || "not set")}</div>
-            <div class="views"><b>${num(m.views)}</b> page views</div></div></div>
+            <div class="views"><b data-pv="day">…</b> views today</div></div></div>
           <div class="quick">
             <a href="${link(m)}">View my page</a><a href="#/edit">Edit my page</a><a href="#/layout">Change layout</a>
             <a href="#/top">Pick my Top ${m.topCount}</a><a href="#/u/${encodeURIComponent(m.handle)}/pics">Add pics</a>
@@ -110,7 +123,9 @@ export function homePage(root) {
             <input name="s" maxlength="140" placeholder="Set your status…" value="${esc(m.status)}" aria-label="Status">
             <button class="btn btn-small">Update</button></form>
             <p class="tiny">${m.status ? `Last updated ${ago(m.statusTs)}` : "Shows on your page under your name."}</p>`)}
-        ${box("👀 Page views", `<div class="pv"><b>${num(m.views || 0)}</b><span>${(m.views || 0) === 1 ? "view" : "views"} of your page</span></div><p class="tiny">Counts each visit from someone else (not you).</p>`)}
+        ${box("👀 Page views", `<div class="pv-live"><i></i><b data-pv="live">…</b> on your page right now</div>
+          <table class="kv pv-table"><tr><th>Last 24 hours</th><td data-pv="day">…</td></tr><tr><th>Last 7 days</th><td data-pv="week">…</td></tr><tr><th>Last 30 days</th><td data-pv="month">…</td></tr><tr><th>All time</th><td data-pv="all">…</td></tr></table>
+          <p class="tiny">Only the last 24 hours shows on your page. The rest is just for you.</p>`)}
         ${box("Your page link", `<div class="addr-box">thnx4add.com/<b>${esc(m.handle)}</b></div><button class="btn btn-small btn-alt" data-act="copy">Copy link</button>`)}
       </aside>
       <div class="home-main">
@@ -143,6 +158,7 @@ export function homePage(root) {
 
   root.querySelector("[data-act=import]")?.addEventListener("click", async (e) => { e.target.disabled = true; e.target.textContent = "Bringing it over…"; await runImport(toast); render(); });
   wireHome(root);
+  fillViews(root);
   root.querySelector("[data-act=noimport]")?.addEventListener("click", () => { dismissImport(); render(); });
   const bf = root.querySelector("#blastf");
   bf.body.addEventListener("focus", () => { bf.subject.hidden = false; bf.body.rows = 4; });

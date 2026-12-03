@@ -17,6 +17,17 @@ import { importBox, runImport, dismissImport } from "../importold.js";
 
 const viewed = new Set();
 
+// While someone stays on a page, tell the database every 45 seconds (for the owner's "live viewers").
+let pingTimer = 0;
+function startLivePing(u) {
+  clearInterval(pingTimer);
+  const here = () => location.hash.replace(/^#\/u\//, "").split(/[/?]/)[0].toLowerCase() === u.handle.toLowerCase();
+  pingTimer = setInterval(() => {
+    if (!here()) return clearInterval(pingTimer);
+    if (!document.hidden) S.viewPing(u.id);
+  }, 45000);
+}
+
 // Apple Music page songs play as a 30-second preview in our own retro player.
 const appleInfo = new Map(); // song id → { name, artist, preview, art, link } (or null)
 function appleTrack(u) {
@@ -134,11 +145,13 @@ export function profilePage(root, [handle]) {
   if (!u) return (root.innerHTML = `<div class="page narrow">${box("Page not found", `<p>Nobody has the page address “${esc(handle)}” yet. <a href="#/browse">Browse people</a></p>`)}</div>`);
   const m = S.me();
   if (m && S.isBlocked(u.id, m.id)) return (root.innerHTML = `<div class="page narrow">${box("Not available", "<p>This page isn't available to you.</p>")}</div>`);
-  if (m?.id !== u.id && !viewed.has(u.id)) {
-    viewed.add(u.id);
-    u.views = (u.views || 0) + 1;
-    S.act("view", u.id);
+  let counted = Promise.resolve();
+  const vkey = `${m?.id || "anon"}:${u.id}`;
+  if (m?.id !== u.id && !viewed.has(vkey)) {
+    viewed.add(vkey);
+    counted = S.viewPage(u.id);
   }
+  if (m?.id !== u.id) startLivePing(u);
   themed(root, u);
   const isMe = m?.id === u.id;
   const friend = m && S.areFriends(m.id, u.id);
@@ -189,7 +202,7 @@ export function profilePage(root, [handle]) {
     : u.track?.embed ? embedHtml(u.track, "Page Track") : u.track ? player(u, u.track, trackKey(u), "Page Track", pageTrackFrom ? songChips(pageTrackFrom, u.track) : "") : "";
 
   const side = `
-    ${box("The Basics", `<table class="kv"><tr><th>Joined</th><td>${fmtDate(u.joined)}</td></tr><tr><th>Last seen</th><td>${u.onNow || isMe ? "Right now" : ago(u.lastLogin)}</td></tr><tr><th>Page views</th><td>${num(u.views)}</td></tr><tr><th>Friends</th><td>${num(friends.length)}</td></tr></table>
+    ${box("The Basics", `<table class="kv"><tr><th>Joined</th><td>${fmtDate(u.joined)}</td></tr><tr><th>Last seen</th><td>${u.onNow || isMe ? "Right now" : ago(u.lastLogin)}</td></tr><tr><th>Views (24 hrs)</th><td><span data-views24="${esc(u.id)}">…</span></td></tr><tr><th>Friends</th><td>${num(friends.length)}</td></tr></table>
       <div class="see-links"><a href="#/u/${h}/pics">Pics (${pics.length})</a><a href="#/u/${h}/blog">Blog (${posts.length})</a><a href="#/u/${h}/friends">Friends</a></div>`)}
     ${!locked && u.kind !== "band" ? box("Interests", `<table class="kv">${INTEREST_LABELS.filter(([k]) => u.interests[k]).map(([k, l]) => `<tr><th>${l}</th><td>${esc(u.interests[k])}</td></tr>`).join("") || `<tr><td>${empty("Nothing yet.")}</td></tr>`}</table>`) : ""}
     ${!locked && u.kind !== "band" ? box("Details", `<table class="kv">${DETAIL_LABELS.filter(([k]) => (Array.isArray(u.details[k]) ? u.details[k].length : u.details[k])).map(([k, l]) => `<tr><th>${l}</th><td>${esc(Array.isArray(u.details[k]) ? u.details[k].join(", ") : u.details[k])}</td></tr>`).join("") || `<tr><td>${empty("Nothing yet.")}</td></tr>`}</table>`) : ""}
@@ -218,6 +231,8 @@ export function profilePage(root, [handle]) {
 
   extras(root, u);
   root.querySelectorAll("[data-code]").forEach((el) => renderAboutCode(el, u[el.dataset.code]));
+  const v24 = root.querySelector("[data-views24]");
+  if (v24) counted.then(() => S.views24(u.id)).then((n) => { v24.textContent = n === null ? "—" : num(n); });
   wireVideos(root);
   if (u.sparkleCursor) sparkleCursor(root.querySelector(".profile"));
   wirePlayers(root, (owner, key) => {
