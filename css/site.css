@@ -855,9 +855,6 @@ body.classic.classic.classic .player { border-radius: 6px; }
 .fd-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .fd-pics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; max-width: 420px; }
 .fd-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 2px solid var(--ink); border-radius: 8px; display: block; }
-@media (max-width: 900px) {
-  .home-main { order: -1; }
-}
 
 /* ---------- Blast audience + feed tabs ---------- */
 .aud-pick { display: flex; gap: 8px; flex-wrap: wrap; }
