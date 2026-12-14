@@ -9,6 +9,12 @@ const juce::Colour accent   { 0xffffb020 };
 const juce::Colour accent2  { 0xffff5a3c };
 const juce::Colour text     { 0xffe9e9f2 };
 const juce::Colour dim      { 0xff8d92ad };
+
+// One colour per section: Like Me, Soprano, Alto, Tenor, Baritone, Bass.
+const juce::Colour section[crowdvox::kNumSections] {
+    juce::Colour(0xffe9e9f2), juce::Colour(0xffff6fae), juce::Colour(0xffff9f43),
+    juce::Colour(0xffffd23f), juce::Colour(0xff3dd6c6), juce::Colour(0xff4d8dff)
+};
 }
 
 //==============================================================================
@@ -16,7 +22,11 @@ CrowdVoxLook::CrowdVoxLook()
 {
     setColour(juce::Slider::textBoxTextColourId, colours::text);
     setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour(juce::Label::textColourId, colours::dim);
+    setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    setColour(juce::Label::outlineWhenEditingColourId, colours::accent);
+    setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
     setColour(juce::ComboBox::backgroundColourId, colours::bg);
     setColour(juce::ComboBox::outlineColourId, colours::edge);
     setColour(juce::ComboBox::textColourId, colours::text);
@@ -32,11 +42,11 @@ CrowdVoxLook::CrowdVoxLook()
 void CrowdVoxLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos,
                                     float startAngle, float endAngle, juce::Slider&)
 {
-    const auto bounds = juce::Rectangle<int>(x, y, w, h).toFloat().reduced(6.0f);
+    const auto bounds = juce::Rectangle<int>(x, y, w, h).toFloat().reduced(4.0f);
     const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto centre = bounds.getCentre();
     const float angle = startAngle + pos * (endAngle - startAngle);
-    const float lineW = 5.0f;
+    const float lineW = 4.5f;
     const float arcR = radius - lineW * 0.5f;
 
     juce::Path track;
@@ -60,9 +70,131 @@ void CrowdVoxLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int 
     g.fillPath(pointer, juce::AffineTransform::rotation(angle).translated(centre));
 }
 
+void CrowdVoxLook::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
+                                    juce::Slider::SliderStyle style, juce::Slider& s)
+{
+    if (style != juce::Slider::LinearVertical)
+    {
+        LookAndFeel_V4::drawLinearSlider(g, x, y, w, h, pos, 0, 0, style, s);
+        return;
+    }
+    const auto colour = s.findColour(juce::Slider::trackColourId);
+    const float cx = (float) x + (float) w * 0.5f;
+    const float top = (float) y + 4.0f, bottom = (float) (y + h) - 4.0f;
+    g.setColour(colours::edge);
+    g.fillRoundedRectangle(cx - 4.0f, top, 8.0f, bottom - top, 4.0f);
+    g.setColour(colour);
+    g.fillRoundedRectangle(cx - 4.0f, pos, 8.0f, bottom - pos, 4.0f);
+    g.setColour(colours::text);
+    g.fillRoundedRectangle(cx - 11.0f, pos - 4.0f, 22.0f, 8.0f, 3.0f);
+}
+
+//==============================================================================
+StageView::StageView(CrowdVoxProcessor& p) : processor(p)
+{
+    startTimerHz(15);
+}
+
+juce::Rectangle<float> StageView::floorArea() const
+{
+    return getLocalBounds().toFloat().reduced(14.0f, 12.0f).withTrimmedBottom(16.0f);
+}
+
+juce::Point<float> StageView::toScreen(float x, float y) const
+{
+    const auto f = floorArea();
+    const float w = juce::jmax(0.02f, processor.getWidth());
+    // Perspective: the back row is narrower than the front.
+    const float rowWidth = 0.55f + 0.45f * (1.0f - y);
+    return { f.getCentreX() + x * w * rowWidth * f.getWidth() * 0.5f,
+             f.getBottom() - y * f.getHeight() };
+}
+
+int StageView::findSinger(juce::Point<float> p) const
+{
+    const int size = processor.getCrowdSize();
+    auto& e = processor.getEngine();
+    int best = -1;
+    float bestDist = 14.0f;
+    for (int i = 0; i < size; ++i)
+    {
+        const float d = toScreen(e.stageX[(size_t) i].load(), e.stageY[(size_t) i].load()).getDistanceFrom(p);
+        if (d < bestDist) { bestDist = d; best = i; }
+    }
+    return best;
+}
+
+void StageView::paint(juce::Graphics& g)
+{
+    const auto f = floorArea();
+
+    juce::Path floor;
+    floor.startNewSubPath(f.getCentreX() - f.getWidth() * 0.275f, f.getY());
+    floor.lineTo(f.getCentreX() + f.getWidth() * 0.275f, f.getY());
+    floor.lineTo(f.getRight(), f.getBottom());
+    floor.lineTo(f.getX(), f.getBottom());
+    floor.closeSubPath();
+    g.setColour(colours::bg);
+    g.fillPath(floor);
+    g.setColour(colours::edge);
+    g.strokePath(floor, juce::PathStrokeType(1.0f));
+
+    g.setFont(juce::FontOptions(11.0f));
+    g.setColour(colours::dim);
+    g.drawText("BACK", f.withHeight(14.0f).translated(0, 2), juce::Justification::centred);
+    g.drawText("FRONT (you)", f.withY(f.getBottom() + 2).withHeight(14.0f), juce::Justification::centred);
+
+    const int size = processor.getCrowdSize();
+    auto& e = processor.getEngine();
+
+    // Draw the back rows first so the front singers sit on top.
+    std::vector<int> order((size_t) size);
+    for (int i = 0; i < size; ++i) order[(size_t) i] = i;
+    std::sort(order.begin(), order.end(), [&e](int a, int b) { return e.stageY[(size_t) a].load() > e.stageY[(size_t) b].load(); });
+
+    for (int i : order)
+    {
+        const float y = e.stageY[(size_t) i].load();
+        const auto p = toScreen(e.stageX[(size_t) i].load(), y);
+        const float r = 4.0f + 4.0f * (1.0f - y);
+        const int sec = juce::jlimit(0, crowdvox::kNumSections - 1, e.singerSection[(size_t) i].load());
+        g.setColour(colours::section[sec].withAlpha(i == dragging ? 1.0f : 0.85f));
+        g.fillEllipse(p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+        if (i == dragging)
+        {
+            g.setColour(colours::text);
+            g.drawEllipse(p.x - r - 2, p.y - r - 2, r * 2 + 4, r * 2 + 4, 1.5f);
+        }
+    }
+}
+
+void StageView::mouseDown(const juce::MouseEvent& ev)
+{
+    dragging = findSinger(ev.position);
+}
+
+void StageView::mouseDrag(const juce::MouseEvent& ev)
+{
+    if (dragging < 0) return;
+    const auto f = floorArea();
+    const float y = juce::jlimit(0.0f, 1.0f, (f.getBottom() - ev.position.y) / f.getHeight());
+    const float w = juce::jmax(0.02f, processor.getWidth());
+    const float rowWidth = 0.55f + 0.45f * (1.0f - y);
+    const float x = juce::jlimit(-1.0f, 1.0f, (ev.position.x - f.getCentreX()) / (w * rowWidth * f.getWidth() * 0.5f));
+    processor.getEngine().stageX[(size_t) dragging].store(x);
+    processor.getEngine().stageY[(size_t) dragging].store(y);
+    repaint();
+}
+
+void StageView::mouseDoubleClick(const juce::MouseEvent&)
+{
+    processor.resetStage();
+    repaint();
+}
+
 //==============================================================================
 CrowdVoxEditor::CrowdVoxEditor(CrowdVoxProcessor& p)
-    : AudioProcessorEditor(&p), processor(p)
+    : AudioProcessorEditor(&p), processor(p), stage(p)
 {
     setLookAndFeel(&look);
 
@@ -85,21 +217,35 @@ CrowdVoxEditor::CrowdVoxEditor(CrowdVoxProcessor& p)
     // Harmony
     addChoice("key", "Key");
     addChoice("scale", "Scale");
+    addChoice("source", "My voice");
+    addChoice("register", "Octaves");
     addChoice("parts", "Harmony");
-    unisonAttachment = std::make_unique<ButtonAttachment>(processor.apvts, "unison", unisonButton);
-    addAndMakeVisible(unisonButton);
+    melodyAttachment = std::make_unique<ButtonAttachment>(processor.apvts, "melody", melodyButton);
+    addAndMakeVisible(melodyButton);
 
-    // Crowd
-    addKnob("size", "Crowd Size");
-    addKnob("spread", "Spread");
-    addKnob("loose", "Looseness");
-    addKnob("detune", "Detune");
-    addKnob("variation", "Variety");
+    // Who's singing
+    for (int i = 0; i < crowdvox::kNumSections; ++i)
+    {
+        auto& k = addKnob(CrowdVoxProcessor::sectionParamIds[i], crowdvox::sections()[(size_t) i].name, true);
+        k.slider.setColour(juce::Slider::trackColourId, colours::section[i]);
+        k.label.setColour(juce::Label::textColourId, colours::section[i]);
+    }
+    addKnob("size", "Singers");
 
-    // Venue
+    addAndMakeVisible(stage);
+
+    // Humanize
+    addKnob("timing", "Timing");
+    addKnob("pitch", "Pitch");
+    addKnob("vibrato", "Vibrato");
+    addKnob("dynamics", "Dynamics");
+    addKnob("variety", "Variety");
+
+    // Space
     addChoice("venue", "Venue");
-    addKnob("room", "Room");
+    addKnob("width", "Width");
     addKnob("distance", "Distance");
+    addKnob("room", "Room");
     addKnob("lowcut", "Low Cut");
     addKnob("highcut", "High Cut");
 
@@ -107,7 +253,7 @@ CrowdVoxEditor::CrowdVoxEditor(CrowdVoxProcessor& p)
     addKnob("lead", "Lead");
     addKnob("crowd", "Crowd");
 
-    setSize(960, 430);
+    setSize(1100, 640);
     startTimerHz(15);
 }
 
@@ -116,11 +262,11 @@ CrowdVoxEditor::~CrowdVoxEditor()
     setLookAndFeel(nullptr);
 }
 
-CrowdVoxEditor::Knob& CrowdVoxEditor::addKnob(const juce::String& id, const juce::String& text)
+CrowdVoxEditor::Knob& CrowdVoxEditor::addKnob(const juce::String& id, const juce::String& text, bool vertical)
 {
     auto k = std::make_unique<Knob>();
-    k->slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    k->slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 18);
+    k->slider.setSliderStyle(vertical ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag);
+    k->slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 70, 18);
     k->slider.setName(id);
     k->label.setText(text, juce::dontSendNotification);
     k->label.setJustificationType(juce::Justification::centred);
@@ -145,9 +291,23 @@ CrowdVoxEditor::Choice& CrowdVoxEditor::addChoice(const juce::String& id, const 
     return *choices.back();
 }
 
+CrowdVoxEditor::Knob& CrowdVoxEditor::knob(const juce::String& id)
+{
+    for (auto& k : knobs) if (k->slider.getName() == id) return *k;
+    jassertfalse;
+    return *knobs.front();
+}
+
+CrowdVoxEditor::Choice& CrowdVoxEditor::choice(const juce::String& id)
+{
+    for (auto& c : choices) if (c->box.getName() == id) return *c;
+    jassertfalse;
+    return *choices.front();
+}
+
 void CrowdVoxEditor::timerCallback()
 {
-    const float m = processor.getDetectedMidi();
+    const float m = processor.getEngine().getDetectedMidi();
     if (m < 0.0f)
     {
         hearing.setText("Listening...", juce::dontSendNotification);
@@ -164,13 +324,12 @@ void CrowdVoxEditor::paint(juce::Graphics& g)
 {
     g.fillAll(colours::bg);
 
-    // Header
     g.setFont(juce::FontOptions(28.0f, juce::Font::bold));
     g.setGradientFill(juce::ColourGradient(colours::accent, 20.0f, 0.0f, colours::accent2, 220.0f, 0.0f, false));
     g.drawText("CROWD VOX", 20, 12, 260, 36, juce::Justification::centredLeft);
     g.setColour(colours::dim);
     g.setFont(juce::FontOptions(13.0f));
-    g.drawText("backing vocals  -  harmony  -  stadium sing-along", 210, 12, 320, 36, juce::Justification::centredLeft);
+    g.drawText("one vocal in - a whole crowd singing your words out", 210, 12, 360, 36, juce::Justification::centredLeft);
 
     auto drawPanel = [&g](juce::Rectangle<int> r, const juce::String& title)
     {
@@ -184,43 +343,25 @@ void CrowdVoxEditor::paint(juce::Graphics& g)
     };
 
     drawPanel(harmonyArea, "HARMONY");
-    drawPanel(crowdArea, "CROWD");
-    drawPanel(venueArea, "VENUE");
+    drawPanel(singersArea, "WHO'S SINGING");
+    drawPanel(stageArea, "STAGE");
+    drawPanel(humanArea, "HUMANIZE");
+    drawPanel(spaceArea, "SPACE");
     drawPanel(mixArea, "MIX");
-
-    g.setColour(colours::dim);
-    g.setFont(juce::FontOptions(12.0f));
-    g.drawFittedText("Every voice is made from your own vocal, so the crowd always sings your words. "
-                     "Set Key and Scale to the song for harmony parts.",
-                     harmonyArea.getX() + 14, harmonyArea.getBottom() - 72, harmonyArea.getWidth() - 28, 60,
-                     juce::Justification::topLeft, 4);
 }
 
 void CrowdVoxEditor::resized()
 {
-    auto findKnob = [this](const juce::String& id) -> Knob&
-    {
-        for (auto& k : knobs) if (k->slider.getName() == id) return *k;
-        jassertfalse;
-        return *knobs.front();
-    };
-    auto findChoice = [this](const juce::String& id) -> Choice&
-    {
-        for (auto& c : choices) if (c->box.getName() == id) return *c;
-        jassertfalse;
-        return *choices.front();
-    };
-
     auto placeKnob = [&](const juce::String& id, juce::Rectangle<int> r)
     {
-        auto& k = findKnob(id);
+        auto& k = knob(id);
         k.label.setBounds(r.removeFromTop(18));
         k.slider.setBounds(r);
     };
     auto placeChoice = [&](const juce::String& id, juce::Rectangle<int> r)
     {
-        auto& c = findChoice(id);
-        c.label.setBounds(r.removeFromLeft(62));
+        auto& c = choice(id);
+        c.label.setBounds(r.removeFromLeft(70));
         c.box.setBounds(r.reduced(0, 2));
     };
 
@@ -228,56 +369,62 @@ void CrowdVoxEditor::resized()
     auto header = area.removeFromTop(44);
     hearing.setBounds(header.removeFromRight(190));
     header.removeFromRight(10);
-    presetBox.setBounds(header.removeFromRight(240).reduced(0, 8));
-
+    presetBox.setBounds(header.removeFromRight(260).reduced(0, 8));
     area.removeFromTop(10);
-    const int gap = 12;
-    harmonyArea = area.removeFromLeft(250);  area.removeFromLeft(gap);
-    mixArea = area.removeFromRight(110);     area.removeFromRight(gap);
-    crowdArea = area.removeFromLeft(300);    area.removeFromLeft(gap);
-    venueArea = area;
 
-    // Harmony: stacked choices
+    const int gap = 12;
+    auto row1 = area.removeFromTop(300);
+    area.removeFromTop(gap);
+    auto row2 = area;
+
+    harmonyArea = row1.removeFromLeft(290);  row1.removeFromLeft(gap);
+    singersArea = row1.removeFromLeft(440);  row1.removeFromLeft(gap);
+    stageArea = row1;
+
+    mixArea = row2.removeFromRight(120);     row2.removeFromRight(gap);
+    humanArea = row2.removeFromLeft(460);    row2.removeFromLeft(gap);
+    spaceArea = row2;
+
     {
         auto r = harmonyArea.reduced(14).withTrimmedTop(26);
-        placeChoice("key", r.removeFromTop(30));   r.removeFromTop(8);
-        placeChoice("scale", r.removeFromTop(30)); r.removeFromTop(8);
-        placeChoice("parts", r.removeFromTop(30)); r.removeFromTop(10);
-        unisonButton.setBounds(r.removeFromTop(26));
+        for (auto id : { "key", "scale", "source", "register", "parts" })
+        {
+            placeChoice(id, r.removeFromTop(30));
+            r.removeFromTop(8);
+        }
+        melodyButton.setBounds(r.removeFromTop(26));
     }
 
-    const int knobW = 92, knobH = 120;
-
-    // Crowd: 3 + 2 knobs
     {
-        auto r = crowdArea.reduced(10).withTrimmedTop(26);
-        auto row1 = r.removeFromTop(knobH);
-        const juce::StringArray top { "size", "spread", "loose" };
-        for (auto& id : top) placeKnob(id, row1.removeFromLeft(knobW).reduced(2));
+        auto r = singersArea.reduced(10).withTrimmedTop(26);
+        auto sizeArea = r.removeFromRight(90);
+        placeKnob("size", sizeArea.withSizeKeepingCentre(86, 110));
+        const int w = r.getWidth() / crowdvox::kNumSections;
+        for (int i = 0; i < crowdvox::kNumSections; ++i)
+            placeKnob(CrowdVoxProcessor::sectionParamIds[i], r.removeFromLeft(w).reduced(1, 0));
+    }
+
+    stage.setBounds(stageArea.reduced(6).withTrimmedTop(24));
+
+    const int knobW = 88, knobH = 112;
+    {
+        auto r = humanArea.reduced(10).withTrimmedTop(30);
+        auto row = r.withSizeKeepingCentre(knobW * 5, knobH);
+        for (auto id : { "timing", "pitch", "vibrato", "dynamics", "variety" })
+            placeKnob(id, row.removeFromLeft(knobW).reduced(2));
+    }
+    {
+        auto r = spaceArea.reduced(12).withTrimmedTop(26);
+        placeChoice("venue", r.removeFromTop(30).withWidth(240));
         r.removeFromTop(6);
-        auto row2 = r.removeFromTop(knobH).withSizeKeepingCentre(knobW * 2, knobH);
-        placeKnob("detune", row2.removeFromLeft(knobW).reduced(2));
-        placeKnob("variation", row2.removeFromLeft(knobW).reduced(2));
+        auto row = r.withSizeKeepingCentre(juce::jmin(r.getWidth(), 80 * 5), knobH - 12);
+        const int w = row.getWidth() / 5;
+        for (auto id : { "width", "distance", "room", "lowcut", "highcut" })
+            placeKnob(id, row.removeFromLeft(w).reduced(2));
     }
-
-    // Venue: choice + 2x2 knobs
-    {
-        auto r = venueArea.reduced(14).withTrimmedTop(26);
-        placeChoice("venue", r.removeFromTop(30).withWidth(juce::jmin(r.getWidth(), 220)));
-        r.removeFromTop(8);
-        auto grid = r.withSizeKeepingCentre(knobW * 2, knobH * 2 - 30);
-        auto row1 = grid.removeFromTop(grid.getHeight() / 2);
-        placeKnob("room", row1.removeFromLeft(knobW).reduced(2));
-        placeKnob("distance", row1.removeFromLeft(knobW).reduced(2));
-        placeKnob("lowcut", grid.removeFromLeft(knobW).reduced(2));
-        placeKnob("highcut", grid.removeFromLeft(knobW).reduced(2));
-    }
-
-    // Mix
     {
         auto r = mixArea.reduced(8).withTrimmedTop(26);
-        placeKnob("lead", r.removeFromTop(knobH).reduced(2));
-        r.removeFromTop(6);
-        placeKnob("crowd", r.removeFromTop(knobH).reduced(2));
+        placeKnob("lead", r.removeFromTop(knobH - 10).reduced(2));
+        placeKnob("crowd", r.removeFromTop(knobH - 10).reduced(2));
     }
 }

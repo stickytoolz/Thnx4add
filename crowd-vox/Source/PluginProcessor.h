@@ -14,7 +14,7 @@ public:
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
-    void reset() override { engine.reset(); }
+    void reset() override { engine->reset(); }
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -34,15 +34,20 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
-    float getDetectedMidi() const { return engine.getDetectedMidi(); }
+    crowdvox::CrowdEngine& getEngine() { return *engine; }
+    int getCrowdSize() const { return (int) apvts.getRawParameterValue("size")->load(); }
+    void resetStage();
+    float getWidth() const { return apvts.getRawParameterValue("width")->load() * 0.01f; }
 
     juce::AudioProcessorValueTreeState apvts;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    static const char* const sectionParamIds[crowdvox::kNumSections];
 
 private:
     crowdvox::Settings readSettings() const;
 
-    crowdvox::CrowdEngine engine;
+    std::unique_ptr<crowdvox::CrowdEngine> engine;   // large (audio history), so kept on the heap
+    std::array<float, crowdvox::kMaxVoices * 2> defaultStage {};
     int currentProgram = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrowdVoxProcessor)

@@ -9,6 +9,30 @@ public:
     CrowdVoxLook();
     void drawRotarySlider(juce::Graphics&, int x, int y, int w, int h, float pos,
                           float startAngle, float endAngle, juce::Slider&) override;
+    void drawLinearSlider(juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
+                          juce::Slider::SliderStyle, juce::Slider&) override;
+};
+
+// Top-down view of the crowd: every dot is a singer. Drag them around;
+// left/right is pan, up the stage is further away. Double-click to reset.
+class StageView : public juce::Component, private juce::Timer
+{
+public:
+    explicit StageView(CrowdVoxProcessor&);
+    void paint(juce::Graphics&) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override { dragging = -1; }
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+private:
+    void timerCallback() override { repaint(); }
+    juce::Rectangle<float> floorArea() const;
+    juce::Point<float> toScreen(float x, float y) const;
+    int findSinger(juce::Point<float>) const;
+
+    CrowdVoxProcessor& processor;
+    int dragging = -1;
 };
 
 class CrowdVoxEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -40,8 +64,10 @@ private:
     };
 
     void timerCallback() override;
-    Knob& addKnob(const juce::String& id, const juce::String& text);
+    Knob& addKnob(const juce::String& id, const juce::String& text, bool vertical = false);
     Choice& addChoice(const juce::String& id, const juce::String& text);
+    Knob& knob(const juce::String& id);
+    Choice& choice(const juce::String& id);
 
     CrowdVoxProcessor& processor;
     CrowdVoxLook look;
@@ -50,11 +76,12 @@ private:
     std::vector<std::unique_ptr<Choice>> choices;
 
     juce::ComboBox presetBox;
-    juce::ToggleButton unisonButton { "Sing my melody too" };
-    std::unique_ptr<ButtonAttachment> unisonAttachment;
+    juce::ToggleButton melodyButton { "Crowd sings my melody" };
+    std::unique_ptr<ButtonAttachment> melodyAttachment;
     juce::Label hearing;
+    StageView stage;
 
-    juce::Rectangle<int> harmonyArea, crowdArea, venueArea, mixArea;
+    juce::Rectangle<int> harmonyArea, singersArea, stageArea, humanArea, spaceArea, mixArea;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CrowdVoxEditor)
 };

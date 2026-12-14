@@ -1,11 +1,17 @@
 // Crowd Vox DSP engine.
 //
+// Every singer in the crowd is rebuilt from your own vocal, one pitch period at a time
+// (pitch-synchronous overlap-add, "PSOLA"). That lets each singer have:
+//   - their own pitch (harmony part, octave, detune, drift, vibrato) without changing the vowel sound,
+//   - their own voice size ("formants": bass, tenor, alto, soprano...) without changing the pitch,
+//   - their own timing that keeps wandering (they arrive early/late on each word, never in lock-step),
+//   - their own loudness, tone and place on the stage (left/right, near/far).
+//
 // Signal flow:
-//   input -> mono -> pitch tracker (YIN) -> picks harmony intervals that fit the key/scale
-//         -> N crowd voices, each: pitch shifter (harmony part + detune + drift)
-//                                  + timing offset + own tone + pan + level
-//         -> crowd low/high cut -> direct + venue (pre-delay, echo, reverb)
-//   output = lead (dry) + crowd
+//   input -> analysis (pitch tracker + pitch marks + history buffer)
+//         -> up to 64 singers, each placing grains from the history buffer
+//         -> direct bus + reverb send bus -> low/high cut -> venue (pre-delay, echo, reverb)
+//   output = lead (delayed by the plugin latency so everything lines up) + crowd
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -14,13 +20,14 @@
 #include <array>
 #include <atomic>
 #include <cmath>
-#include <random>
+#include <cstdint>
 #include <vector>
 
 namespace crowdvox
 {
 
-constexpr int kMaxVoices = 32;
+constexpr int kMaxVoices = 64;
+constexpr int kNumSections = 6;
 constexpr float kTwoPi = 6.283185307179586f;
 
 //==============================================================================
@@ -50,28 +57,52 @@ inline const std::vector<ScaleDef>& scales()
     return s;
 }
 
-// Harmony parts, as the interval wanted from the sung note (semitones).
-// The engine snaps each one to the nearest note in the chosen key and scale,
-// so "3rd above" becomes a major or minor third as the song needs.
+// Extra harmony lines, as the interval wanted from the sung note (semitones).
+// Each is snapped to the nearest note in the chosen key and scale.
 struct PartsDef { const char* name; std::vector<int> intervals; };
 
 inline const std::vector<PartsDef>& partSets()
 {
     static const std::vector<PartsDef> p {
-        { "Doubles (unison only)",   { } },
-        { "Sing-Along (some low)",   { 0, 0, -12 } },
+        { "None (melody only)",      { } },
         { "3rd Above",               { 4 } },
         { "3rd Below",               { -4 } },
         { "3rd + 5th Above",         { 4, 7 } },
         { "5th Above",               { 7 } },
         { "6th Below",               { -9 } },
-        { "Octave Up + Down",        { 12, -12 } },
-        { "Octave Down",             { -12 } },
-        { "Power Chant (5th + Oct)", { 7, -12 } },
-        { "Triad Stack",             { -12, 4, 7 } },
-        { "Choir (4-part)",          { -12, -5, 4, 7 } },
+        { "Triad (3rd + 5th)",       { 4, 7, -5 } },
     };
     return p;
+}
+
+// Who is in the crowd. `tract` is the relative size of the voice (formants):
+// bigger number = smaller, brighter voice. `centre` is the note this section is comfortable
+// singing around; `choirInterval` is its fixed interval in "Choir Intervals" mode.
+struct SectionDef { const char* name; float tract; float centre; int choirInterval; };
+
+inline const std::array<SectionDef, kNumSections>& sections()
+{
+    static const std::array<SectionDef, kNumSections> s { {
+        { "Like Me",   0.0f,  0.0f,   0 },   // your own voice size, your octave
+        { "Soprano",   1.24f, 70.0f,  12 },
+        { "Alto",      1.16f, 64.0f,  7 },
+        { "Tenor",     1.00f, 57.0f,  0 },
+        { "Baritone",  0.94f, 52.0f, -5 },
+        { "Bass",      0.87f, 47.0f, -12 },
+    } };
+    return s;
+}
+
+inline const juce::StringArray& registerNames()
+{
+    static const juce::StringArray n { "Natural Ranges", "Choir Intervals", "Same Note as Me" };
+    return n;
+}
+
+inline const juce::StringArray& sourceNames()
+{
+    static const juce::StringArray n { "Male", "Female" };
+    return n;
 }
 
 struct VenueDef { const char* name; float roomSize, damping, preDelayMs, echoMs, echoFeedback, echoLevel; };
@@ -91,113 +122,74 @@ inline const std::vector<VenueDef>& venues()
 //==============================================================================
 struct Settings
 {
-    float leadDb = 0.0f;      // -60 = off
-    float crowdDb = -2.0f;    // -60 = off
-    int   key = 0;
-    int   scale = 0;
-    int   parts = 0;
-    bool  unison = true;
-    int   size = 12;          // number of crowd voices
-    float spread = 0.8f;      // 0..1 stereo width
-    float looseness = 0.4f;   // 0..1 timing spread
-    float detuneCents = 15.0f;
-    float variation = 0.6f;   // 0..1 how different the singers sound
-    int   venue = 0;
-    float room = 0.3f;        // 0..1 reverb amount
-    float distance = 0.2f;    // 0..1 how far away the crowd is
+    float leadDb = 0.0f;       // -60 = off
+    float crowdDb = 0.0f;      // -60 = off
+    int   key = 0, scale = 0, parts = 0;
+    bool  melody = true;       // crowd sings your melody (besides any harmony parts)
+    int   registerMode = 0;    // 0 natural, 1 choir intervals, 2 same note
+    int   source = 0;          // 0 male, 1 female (your voice)
+    std::array<float, kNumSections> mix { 0.0f, 0.6f, 0.8f, 1.0f, 0.6f, 0.4f };   // 0..1 each
+    int   size = 24;           // singers
+    float width = 0.9f;        // 0..1
+    float distance = 0.4f;     // 0..1 how far back the crowd stands
+    float timing = 0.5f;       // 0..1
+    float pitchCents = 18.0f;  // 0..50
+    float vibrato = 0.4f;      // 0..1
+    float dynamics = 0.5f;     // 0..1
+    float variety = 0.7f;      // 0..1 how different the singers' voices are
+    int   venue = 4;
+    float room = 0.5f;         // 0..1
     float lowCutHz = 120.0f;
     float highCutHz = 12000.0f;
 };
 
 //==============================================================================
-// sin^2 window lookup, used for the pitch shifter crossfades.
+struct Rng
+{
+    uint32_t s = 0x9E3779B9u;
+    float next() noexcept   // [0, 1)
+    {
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+        return (float) (s >> 8) * (1.0f / 16777216.0f);
+    }
+    float bipolar() noexcept { return next() * 2.0f - 1.0f; }
+};
+
+// A value that wanders to a new random target every so often and glides there.
+struct Wander
+{
+    float value = 0.0f, target = 0.0f, timer = 0.0f;
+    void step(float dt, float minHold, float maxHold, float tau, Rng& r) noexcept
+    {
+        timer -= dt;
+        if (timer <= 0.0f)
+        {
+            target = r.bipolar();
+            timer = minHold + (maxHold - minHold) * r.next();
+        }
+        value = target + std::exp(-dt / tau) * (value - target);
+    }
+};
+
+// Hann window lookup.
 class Window
 {
 public:
     Window()
     {
         for (int i = 0; i <= kSize; ++i)
-        {
-            const float s = std::sin(3.14159265f * (float) i / (float) kSize);
-            table[(size_t) i] = s * s;
-        }
+            table[(size_t) i] = 0.5f - 0.5f * std::cos(kTwoPi * (float) i / (float) kSize);
     }
-
-    float operator() (float phase) const noexcept   // phase in [0, 1)
+    float operator() (float phase) const noexcept   // phase in [0, 1]
     {
-        const float x = phase * (float) kSize;
-        const int i = juce::jlimit(0, kSize - 1, (int) x);
+        const float x = juce::jlimit(0.0f, 1.0f, phase) * (float) (kSize - 1);
+        const int i = (int) x;
         const float f = x - (float) i;
         return table[(size_t) i] + f * (table[(size_t) i + 1] - table[(size_t) i]);
     }
-
 private:
-    static constexpr int kSize = 1024;
+    static constexpr int kSize = 2048;
     std::array<float, kSize + 1> table {};
-};
-
-//==============================================================================
-// Two-tap delay-line pitch shifter with an extra (timing) delay.
-class PitchShifter
-{
-public:
-    void prepare(double sampleRate, int maxExtraDelaySamples)
-    {
-        windowLen = (float) (sampleRate * 0.040);
-        const int need = (int) windowLen + maxExtraDelaySamples + 16;
-        int size = 1;
-        while (size < need) size <<= 1;
-        buffer.assign((size_t) size, 0.0f);
-        mask = size - 1;
-        reset();
-    }
-
-    void reset()
-    {
-        std::fill(buffer.begin(), buffer.end(), 0.0f);
-        writePos = 0;
-        phase = 0.0f;
-    }
-
-    float process(float in, float ratio, float extraDelay, const Window& win) noexcept
-    {
-        buffer[(size_t) writePos] = in;
-
-        phase += (1.0f - ratio) / windowLen;
-        phase -= std::floor(phase);
-        float phase2 = phase + 0.5f;
-        if (phase2 >= 1.0f) phase2 -= 1.0f;
-
-        const float y = read(phase  * windowLen + extraDelay) * win(phase)
-                      + read(phase2 * windowLen + extraDelay) * win(phase2);
-
-        writePos = (writePos + 1) & mask;
-        return y;
-    }
-
-private:
-    float read(float delay) const noexcept
-    {
-        const float rp = (float) writePos - (delay + 3.0f);
-        const float fl = std::floor(rp);
-        const int i = (int) fl;
-        const float f = rp - fl;
-
-        const float xm1 = buffer[(size_t) ((i - 1) & mask)];
-        const float x0  = buffer[(size_t) ( i      & mask)];
-        const float x1  = buffer[(size_t) ((i + 1) & mask)];
-        const float x2  = buffer[(size_t) ((i + 2) & mask)];
-
-        // 4-point Hermite
-        const float c1 = 0.5f * (x1 - xm1);
-        const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-        const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
-        return ((c3 * f + c2) * f + c1) * f + x0;
-    }
-
-    std::vector<float> buffer;
-    int mask = 0, writePos = 0;
-    float windowLen = 1.0f, phase = 0.0f;
 };
 
 //==============================================================================
@@ -220,6 +212,7 @@ public:
         acc = lp1 = lp2 = 0.0f;
         voiced = false;
         midi = -1.0f;
+        freq = 0.0f;
         hasNewResult = false;
     }
 
@@ -244,12 +237,13 @@ public:
         }
     }
 
-    bool  isVoiced() const noexcept { return voiced; }
-    float getMidi() const noexcept  { return midi; }
-    bool  takeNewResult() noexcept  { const bool r = hasNewResult; hasNewResult = false; return r; }
+    bool  isVoiced() const noexcept    { return voiced; }
+    float getMidi() const noexcept     { return midi; }
+    float getFrequency() const noexcept { return freq; }
+    bool  takeNewResult() noexcept     { const bool r = hasNewResult; hasNewResult = false; return r; }
 
 private:
-    static constexpr int kRing = 1024, kWin = 512, kHop = 96;
+    static constexpr int kRing = 1024, kWin = 512, kHop = 64;
 
     void analyse() noexcept
     {
@@ -309,6 +303,21 @@ private:
             if (minVal > 0.3f) { voiced = false; return; }
         }
 
+        // Octave check: a strong 2nd harmonic can make half the real period look good.
+        // If double the period is a clearly better match, the voice is an octave lower.
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            const int lo2 = (int) (best * 1.8f), hi2 = juce::jmin(maxTau - 1, (int) (best * 2.2f));
+            if (lo2 >= hi2) break;
+            int best2 = lo2;
+            for (int tau = lo2; tau <= hi2; ++tau)
+                if (cmnd[(size_t) tau] < cmnd[(size_t) best2]) best2 = tau;
+            if (cmnd[(size_t) best] > 0.04f && cmnd[(size_t) best2] < 0.35f * cmnd[(size_t) best])
+                best = best2;
+            else
+                break;
+        }
+
         float tauF = (float) best;
         if (best > 1 && best < maxTau)
         {
@@ -318,18 +327,143 @@ private:
                 tauF += juce::jlimit(-0.5f, 0.5f, 0.5f * (s0 - s2) / denom);
         }
 
-        const float freq = (float) decimatedRate / tauF;
+        freq = (float) decimatedRate / tauF;
         midi = 69.0f + 12.0f * std::log2(freq / 440.0f);
         voiced = true;
     }
 
-    std::array<float, kRing> ring {}, frame {};
-    std::array<float, kRing> cmnd {};
+    std::array<float, kRing> ring {}, frame {}, cmnd {};
     int factor = 1, pos = 0, count = 0, hop = 0;
     double decimatedRate = 11025.0;
     float lpCoef = 0.0f, lp1 = 0.0f, lp2 = 0.0f, acc = 0.0f;
     bool voiced = false, hasNewResult = false;
-    float midi = -1.0f;
+    float midi = -1.0f, freq = 0.0f;
+};
+
+//==============================================================================
+// Keeps a history of the input and marks one point per pitch period ("pitch marks").
+// Singers build their voices from short windowed slices centred on these marks.
+class Analyzer
+{
+public:
+    struct Mark { int64_t pos = 0; float period = 100.0f; bool voiced = false; };
+
+    void prepare(double sr)
+    {
+        sampleRate = sr;
+        tracker.prepare(sr);
+        unvoicedPeriod = (float) (sr * 0.006);
+        minPeriod = (float) (sr / 1100.0);
+        maxPeriod = (float) (sr / 60.0);
+        peakLpA = 1.0f - (float) std::exp(-kTwoPi * 900.0 / sr);
+        reset();
+    }
+
+    void reset()
+    {
+        buffer.fill(0.0f);
+        peakBuf.fill(0.0f);
+        count = 0;
+        markCount = 0;
+        pk1 = pk2 = 0.0f;
+        tracker.reset();
+    }
+
+    void push(float x) noexcept
+    {
+        const int64_t n = count;
+        buffer[(size_t) (n & kMask)] = x;
+        pk1 += peakLpA * (x - pk1);
+        pk2 += peakLpA * (pk1 - pk2);
+        peakBuf[(size_t) (n & kMask)] = pk2;
+        tracker.push(x);
+        ++count;
+
+        if (markCount == 0) { addMark(n, unvoicedPeriod, false); return; }
+
+        // Catch up if we have fallen far behind (e.g. after a long silence).
+        const Mark& last = mark(markCount - 1);
+        if (n - last.pos > (int64_t) (4.0f * maxPeriod))
+        {
+            addMark(n - (int64_t) maxPeriod, unvoicedPeriod, false);
+            return;
+        }
+
+        if (tracker.isVoiced() && tracker.getFrequency() > 0.0f)
+        {
+            const float T = juce::jlimit(minPeriod, maxPeriod, (float) sampleRate / tracker.getFrequency());
+            const int64_t lo = last.pos + (int64_t) (0.75f * T);
+            const int64_t hi = last.pos + (int64_t) (1.25f * T);
+            if (n < hi) return;
+
+            int64_t best = lo;
+            float bestVal = -1.0e9f;
+            for (int64_t k = lo; k <= hi; ++k)
+            {
+                const float v = peakBuf[(size_t) (k & kMask)];
+                if (v > bestVal) { bestVal = v; best = k; }
+            }
+            addMark(best, T, true);
+        }
+        else if (n >= last.pos + (int64_t) unvoicedPeriod)
+        {
+            addMark(last.pos + (int64_t) unvoicedPeriod, unvoicedPeriod, false);
+        }
+    }
+
+    // 4-point Hermite read at an absolute sample position.
+    float read(double p) const noexcept
+    {
+        const double fl = std::floor(p);
+        const int64_t i = (int64_t) fl;
+        const float f = (float) (p - fl);
+        const float xm1 = buffer[(size_t) ((i - 1) & kMask)];
+        const float x0  = buffer[(size_t) ( i      & kMask)];
+        const float x1  = buffer[(size_t) ((i + 1) & kMask)];
+        const float x2  = buffer[(size_t) ((i + 2) & kMask)];
+        const float c1 = 0.5f * (x1 - xm1);
+        const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+        const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+        return ((c3 * f + c2) * f + c1) * f + x0;
+    }
+
+    // Mark nearest to time t. `cursor` is the caller's own search position (kept between calls).
+    const Mark& nearestMark(double t, int64_t& cursor) const noexcept
+    {
+        const int64_t oldest = juce::jmax<int64_t>(0, markCount - kMarks + 4);
+        cursor = juce::jlimit<int64_t>(oldest, markCount - 1, cursor);
+        while (cursor + 1 < markCount && (double) mark(cursor + 1).pos <= t) ++cursor;
+        while (cursor > oldest && (double) mark(cursor).pos > t) --cursor;
+
+        if (cursor + 1 < markCount
+            && std::abs((double) mark(cursor + 1).pos - t) < std::abs((double) mark(cursor).pos - t))
+            return mark(cursor + 1);
+        return mark(cursor);
+    }
+
+    int64_t samplesWritten() const noexcept { return count; }
+    float maxPeriodSamples() const noexcept { return maxPeriod; }
+    PitchTracker tracker;
+
+    static constexpr int kBufferSize = 1 << 17;
+
+private:
+    static constexpr int64_t kMask = kBufferSize - 1;
+    static constexpr int64_t kMarks = 8192;
+
+    const Mark& mark(int64_t i) const noexcept { return marks[(size_t) (i & (kMarks - 1))]; }
+    void addMark(int64_t pos, float period, bool voiced) noexcept
+    {
+        marks[(size_t) (markCount & (kMarks - 1))] = { pos, period, voiced };
+        ++markCount;
+    }
+
+    double sampleRate = 44100.0;
+    std::array<float, kBufferSize> buffer {}, peakBuf {};
+    std::array<Mark, (size_t) kMarks> marks {};
+    int64_t count = 0, markCount = 0;
+    float unvoicedPeriod = 264.0f, minPeriod = 40.0f, maxPeriod = 735.0f;
+    float peakLpA = 0.1f, pk1 = 0.0f, pk2 = 0.0f;
 };
 
 //==============================================================================
@@ -338,38 +472,40 @@ class CrowdEngine
 public:
     CrowdEngine()
     {
-        // Every singer gets fixed random traits, so a session always sounds the same.
-        std::mt19937 rng(20061984u);
-        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
-
+        // Each singer gets fixed traits, so a session always sounds the same.
+        Rng r;
+        r.s = 20061984u;
         for (int i = 0; i < kMaxVoices; ++i)
         {
             auto& v = voices[(size_t) i];
-            v.rDetune     = uni(rng) * 2.0f - 1.0f;
-            v.rDriftRate  = 0.08f + 0.45f * uni(rng);
-            v.driftPhase  = kTwoPi * uni(rng);
-            v.rDelay      = uni(rng);
-            v.rDelayRate  = 0.05f + 0.30f * uni(rng);
-            v.delayPhase  = kTwoPi * uni(rng);
-            v.rPan        = 0.25f + 0.75f * uni(rng);
-            v.panSign     = (i % 2 == 0) ? -1.0f : 1.0f;
-            v.rGain       = uni(rng);
-            v.rDark       = uni(rng);
-            v.rThin       = uni(rng);
+            v.rng.s = 1234567u + 7919u * (uint32_t) i;
+            v.rDetune   = r.bipolar();
+            v.rBaseMs   = r.next();
+            v.rVibRate  = 4.6f + 1.8f * r.next();
+            v.rVibDepth = 0.4f + 0.6f * r.next();
+            v.vibPhase  = kTwoPi * r.next();
+            v.rForm     = r.bipolar();
+            v.rLevel    = r.next();
+            v.rDark     = r.next();
+            v.rThin     = r.next();
+            v.rGlide    = r.next();
+            // Spread singers evenly over the stage, then jitter: x in [-1, 1], depth in [0, 1].
+            // (a different sequence from the one that picks sections, so sections mix across the stage)
+            const float gx = std::fmod(0.13f + (float) i * 0.7548776662f, 1.0f);
+            const float gy = std::fmod(0.37f + (float) i * 0.5698402910f, 1.0f);
+            stageX[(size_t) i].store(juce::jlimit(-1.0f, 1.0f, gx * 2.0f - 1.0f + 0.08f * r.bipolar()));
+            stageY[(size_t) i].store(juce::jlimit(0.0f, 1.0f, gy + 0.05f * r.bipolar()));
         }
     }
 
     void prepare(double newSampleRate, int maxBlockSize)
     {
         sampleRate = newSampleRate;
+        latency = (int) std::ceil(sampleRate * 0.050);   // room for one long pitch period either side
 
-        const int maxDelay = (int) (sampleRate * 0.090) + 8;   // up to ~70 ms timing + modulation
-        for (auto& v : voices)
-            v.shifter.prepare(sampleRate, maxDelay);
+        analyzer.prepare(sampleRate);
 
-        tracker.prepare(sampleRate);
-
-        juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) maxBlockSize, 2 };
+        juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) maxBlockSize, 4 };
         lowCut.prepare(spec);
         lowCut.setType(juce::dsp::StateVariableTPTFilterType::highpass);
         highCut.prepare(spec);
@@ -382,20 +518,15 @@ public:
         preDelayR.assign((size_t) lineLen, 0.0f);
         echoL.assign((size_t) lineLen, 0.0f);
         echoR.assign((size_t) lineLen, 0.0f);
-
-        directL.assign((size_t) maxBlockSize, 0.0f);
-        directR.assign((size_t) maxBlockSize, 0.0f);
-        wetL.assign((size_t) maxBlockSize, 0.0f);
-        wetR.assign((size_t) maxBlockSize, 0.0f);
+        leadL.assign((size_t) latency + 1, 0.0f);
+        leadR.assign((size_t) latency + 1, 0.0f);
+        ensureBlock(maxBlockSize);
 
         leadGain.reset(sampleRate, 0.03);
         crowdGain.reset(sampleRate, 0.03);
-        normGain.reset(sampleRate, 0.08);
+        normGain.reset(sampleRate, 0.10);
         for (auto& v : voices)
-            v.active.reset(sampleRate, 0.06);
-
-        smoothedDelayCoef = (float) std::exp(-1.0 / (0.010 * sampleRate));
-        glideCoef = (float) std::exp(-(double) kControlRate / (0.030 * sampleRate));
+            v.active.reset(sampleRate, 0.08);
 
         reset();
         applySettings(true);
@@ -403,13 +534,18 @@ public:
 
     void reset()
     {
+        analyzer.reset();
         for (auto& v : voices)
         {
-            v.shifter.reset();
+            v.numGrains = 0;
+            v.nextSynth = 0.0;
+            v.markCursor = 0;
             v.lp = v.hp = 0.0f;
             v.delay = -1.0f;
+            v.semis = 0.0f;
+            v.formant = -1.0f;
+            v.gain = 0.0f;
         }
-        tracker.reset();
         lowCut.reset();
         highCut.reset();
         reverb.reset();
@@ -417,16 +553,22 @@ public:
         std::fill(preDelayR.begin(), preDelayR.end(), 0.0f);
         std::fill(echoL.begin(), echoL.end(), 0.0f);
         std::fill(echoR.begin(), echoR.end(), 0.0f);
-        lineWrite = 0;
+        std::fill(leadL.begin(), leadL.end(), 0.0f);
+        std::fill(leadR.begin(), leadR.end(), 0.0f);
+        lineWrite = leadWrite = 0;
         echoLpL = echoLpR = 0.0f;
         srcNote = -1;
         partShift.fill(0.0f);
-        partTarget.fill(0.0f);
+        sectionOct.fill(0);
+        haveOctaves = false;
+        silentTime = 1.0f;
         controlCountdown = 0;
         detectedMidi.store(-1.0f);
     }
 
     void setSettings(const Settings& s) { settings = s; applySettings(false); }
+
+    int getLatencySamples() const noexcept { return latency; }
 
     // Reads `numIn` input channels from `buffer` and writes the result to its first two channels
     // (or the first channel when the buffer is mono).
@@ -435,34 +577,26 @@ public:
         const int n = buffer.getNumSamples();
         const int numOut = buffer.getNumChannels();
         if (n == 0 || numOut == 0) return;
-
-        if (n > (int) directL.size())
-        {
-            directL.resize((size_t) n); directR.resize((size_t) n);
-            wetL.resize((size_t) n);    wetR.resize((size_t) n);
-        }
+        ensureBlock(n);
 
         float* chL = buffer.getWritePointer(0);
         float* chR = numOut > 1 ? buffer.getWritePointer(1) : nullptr;
         const bool stereoIn = numIn > 1 && chR != nullptr;
 
-        const auto& venue = venues()[(size_t) juce::jlimit(0, (int) venues().size() - 1, settings.venue)];
-        const int lineLen = (int) preDelayL.size();
-        const int preDelaySamples = juce::jlimit(1, lineLen - 1, (int) (venue.preDelayMs * 0.001 * sampleRate));
-        const int echoSamples = juce::jlimit(1, lineLen - 1, (int) (venue.echoMs * 0.001 * sampleRate));
-        const bool useEcho = venue.echoLevel > 0.0f;
-        const float echoLpA = 1.0f - std::exp(-kTwoPi * 2500.0f / (float) sampleRate);
-
-        const float direct = 1.0f - 0.75f * settings.distance;
-        const float send = juce::jlimit(0.0f, 1.0f, settings.room + 0.4f * settings.distance);
-
         for (int s = 0; s < n; ++s)
         {
             const float inL = chL[s];
             const float inR = stereoIn ? chR[s] : inL;
-            const float mono = 0.5f * (inL + inR);
 
-            tracker.push(mono);
+            analyzer.push(0.5f * (inL + inR));
+            const int64_t now = analyzer.samplesWritten() - 1;
+
+            // The lead is delayed by the latency so the crowd can line up with it.
+            leadL[(size_t) leadWrite] = inL;
+            leadR[(size_t) leadWrite] = inR;
+            leadWrite = (leadWrite + 1) % (int) leadL.size();
+            dryL[(size_t) s] = leadL[(size_t) leadWrite];
+            dryR[(size_t) s] = leadR[(size_t) leadWrite];
 
             if (--controlCountdown <= 0)
             {
@@ -470,112 +604,162 @@ public:
                 updateControl();
             }
 
-            float cl = 0.0f, cr = 0.0f;
+            float dl = 0.0f, dr = 0.0f, sl = 0.0f, sr = 0.0f;
 
-            for (int i = 0; i < kMaxVoices; ++i)
+            for (auto& v : voices)
             {
-                auto& v = voices[(size_t) i];
                 if (! v.running) continue;
 
-                const float act = v.active.getNextValue();
-                v.delay = v.delayTarget + smoothedDelayCoef * (v.delay - v.delayTarget);
-
-                float y = v.shifter.process(mono, v.ratio, v.delay, window);
+                float y = renderVoice(v, now);
                 v.lp += v.lpA * (y - v.lp);
                 v.hp += v.hpA * (v.lp - v.hp);
-                y = (v.lp - v.hp) * v.level * act;
+                v.gain += 0.003f * (v.gainTarget - v.gain);
+                y = (v.lp - v.hp) * v.gain * v.active.getNextValue();
 
-                cl += y * v.panL;
-                cr += y * v.panR;
+                dl += y * v.directL;  dr += y * v.directR;
+                sl += y * v.sendL;    sr += y * v.sendR;
             }
 
             const float g = normGain.getNextValue();
-            cl = highCut.processSample(0, lowCut.processSample(0, cl * g));
-            cr = highCut.processSample(1, lowCut.processSample(1, cr * g));
-
-            directL[(size_t) s] = cl * direct;
-            directR[(size_t) s] = cr * direct;
-
-            // Venue: pre-delay feeds the reverb; an echo bounces back off the far stands.
-            preDelayL[(size_t) lineWrite] = cl * send;
-            preDelayR[(size_t) lineWrite] = cr * send;
-            const int preRead = (lineWrite - preDelaySamples + lineLen) % lineLen;
-            const float pl = preDelayL[(size_t) preRead];
-            const float pr = preDelayR[(size_t) preRead];
-
-            float el = 0.0f, er = 0.0f;
-            if (useEcho)
-            {
-                const int echoRead = (lineWrite - echoSamples + lineLen) % lineLen;
-                el = echoL[(size_t) echoRead];
-                er = echoR[(size_t) echoRead];
-                echoLpL += echoLpA * (el - echoLpL);
-                echoLpR += echoLpA * (er - echoLpR);
-                echoL[(size_t) lineWrite] = pl + echoLpR * venue.echoFeedback;   // ping-pong
-                echoR[(size_t) lineWrite] = pr + echoLpL * venue.echoFeedback;
-            }
-            else
-            {
-                echoL[(size_t) lineWrite] = echoR[(size_t) lineWrite] = 0.0f;
-            }
-
-            wetL[(size_t) s] = pl;
-            wetR[(size_t) s] = pr;
-            directL[(size_t) s] += echoLpL * venue.echoLevel * (useEcho ? 1.0f : 0.0f);
-            directR[(size_t) s] += echoLpR * venue.echoLevel * (useEcho ? 1.0f : 0.0f);
-
-            lineWrite = (lineWrite + 1) % lineLen;
+            directL[(size_t) s] = highCut.processSample(0, lowCut.processSample(0, dl * g));
+            directR[(size_t) s] = highCut.processSample(1, lowCut.processSample(1, dr * g));
+            wetL[(size_t) s]    = highCut.processSample(2, lowCut.processSample(2, sl * g));
+            wetR[(size_t) s]    = highCut.processSample(3, lowCut.processSample(3, sr * g));
         }
 
+        applyVenue(n);
         reverb.processStereo(wetL.data(), wetR.data(), n);
 
         for (int s = 0; s < n; ++s)
         {
             const float lg = leadGain.getNextValue();
             const float cg = crowdGain.getNextValue();
-            const float inL = chL[s];
-            const float inR = stereoIn ? chR[s] : inL;
-
             const float crowdL = (directL[(size_t) s] + wetL[(size_t) s]) * cg;
             const float crowdR = (directR[(size_t) s] + wetR[(size_t) s]) * cg;
 
             if (chR != nullptr)
             {
-                chL[s] = inL * lg + crowdL;
-                chR[s] = inR * lg + crowdR;
+                chL[s] = dryL[(size_t) s] * lg + crowdL;
+                chR[s] = dryR[(size_t) s] * lg + crowdR;
             }
             else
             {
-                chL[s] = inL * lg + 0.5f * (crowdL + crowdR);
+                chL[s] = dryL[(size_t) s] * lg + 0.5f * (crowdL + crowdR);
             }
         }
     }
 
-    // For the display: last detected pitch as a MIDI note number, or -1.
+    // For the display.
     float getDetectedMidi() const noexcept { return detectedMidi.load(); }
 
+    // Where each singer stands: x -1 (left) .. 1 (right), y 0 (front) .. 1 (back).
+    // The editor may move singers; the processor saves these with the project.
+    std::array<std::atomic<float>, kMaxVoices> stageX, stageY;
+    // Which section each singer belongs to (for drawing the stage).
+    std::array<std::atomic<int>, kMaxVoices> singerSection {};
+
 private:
-    static constexpr int kControlRate = 16;
+    static constexpr int kControlRate = 32;
+    static constexpr int kMaxGrains = 8;
+
+    struct Grain { double start = 0.0; float rate = 1.0f, invLen = 1.0f, gain = 1.0f; int len = 0, pos = 0; };
 
     struct Voice
     {
-        PitchShifter shifter;
+        std::array<Grain, kMaxGrains> grains {};
+        int numGrains = 0;
+        double nextSynth = 0.0;
+        int64_t markCursor = 0;
         juce::SmoothedValue<float> active;
         bool running = false;
+        Rng rng;
 
-        // fixed random traits
-        float rDetune = 0, rDriftRate = 0, driftPhase = 0, rDelay = 0, rDelayRate = 0, delayPhase = 0;
-        float rPan = 0, panSign = 1, rGain = 0, rDark = 0, rThin = 0;
+        // fixed traits
+        float rDetune = 0, rBaseMs = 0, rVibRate = 5, rVibDepth = 1, vibPhase = 0;
+        float rForm = 0, rLevel = 0, rDark = 0, rThin = 0, rGlide = 0;
+
+        // wandering traits
+        Wander timing, drift, level;
 
         // current state
-        float ratio = 1.0f, delay = -1.0f, delayTarget = 0.0f;
-        float panL = 0.707f, panR = 0.707f, level = 1.0f;
+        int section = 3, part = 0;
+        float delay = -1.0f, delayTarget = 0.0f;
+        float semis = 0.0f, ratio = 1.0f, formant = -1.0f;
+        float gain = 0.0f, gainTarget = 0.0f;
+        float directL = 0.5f, directR = 0.5f, sendL = 0.0f, sendR = 0.0f;
         float lpA = 1.0f, hpA = 0.0f, lp = 0.0f, hp = 0.0f;
-        int part = 0;
     };
+
+    void ensureBlock(int n)
+    {
+        if ((int) directL.size() >= n) return;
+        for (auto* v : { &directL, &directR, &wetL, &wetR, &dryL, &dryR })
+            v->assign((size_t) n, 0.0f);
+    }
 
     static float dbToGain(float db) { return db <= -59.9f ? 0.0f : juce::Decibels::decibelsToGain(db); }
 
+    //==========================================================================
+    float renderVoice(Voice& v, int64_t now) noexcept
+    {
+        if ((double) now >= v.nextSynth)
+            spawnGrain(v, now);
+
+        float y = 0.0f;
+        for (int g = 0; g < v.numGrains;)
+        {
+            auto& gr = v.grains[(size_t) g];
+            const double src = gr.start + (double) gr.pos * gr.rate;
+            y += analyzer.read(src) * window((float) gr.pos * gr.invLen) * gr.gain;
+            if (++gr.pos >= gr.len)
+                v.grains[(size_t) g] = v.grains[(size_t) --v.numGrains];
+            else
+                ++g;
+        }
+        return y;
+    }
+
+    void spawnGrain(Voice& v, int64_t now) noexcept
+    {
+        const double t = (double) now - (double) latency - (double) juce::jmax(0.0f, v.delay);
+        const auto& m = analyzer.nearestMark(t, v.markCursor);
+
+        const float T = m.period;
+        const float f = m.voiced ? v.formant : 1.0f + 0.5f * (v.formant - 1.0f);
+        const float r = v.ratio;
+
+        float spacing, gain;
+        int len;
+        if (m.voiced)
+        {
+            spacing = T / r;              // new pitch: grains closer together = higher
+            len = (int) (2.0f * T / f);   // squeezed grains = smaller voice (formants up)
+            gain = juce::jlimit(0.25f, 2.5f, f / r);
+        }
+        else
+        {
+            spacing = T;                  // breaths and consonants: keep their natural speed
+            len = (int) (2.0f * T);
+            gain = 1.0f;
+        }
+        len = juce::jmax(8, len);
+
+        if (v.numGrains < kMaxGrains)
+        {
+            auto& gr = v.grains[(size_t) v.numGrains++];
+            gr.rate = f;
+            gr.len = len;
+            gr.invLen = 1.0f / (float) len;
+            gr.pos = 0;
+            gr.gain = gain;
+            gr.start = (double) m.pos - 0.5 * (double) len * (double) f;
+        }
+
+        v.nextSynth += juce::jmax(16.0f, spacing);
+        if (v.nextSynth < (double) now) v.nextSynth = (double) now + juce::jmax(16.0f, spacing);
+    }
+
+    //==========================================================================
     bool inScale(int note) const noexcept
     {
         const auto& steps = scales()[(size_t) juce::jlimit(0, (int) scales().size() - 1, settings.scale)].steps;
@@ -597,7 +781,7 @@ private:
         return best;
     }
 
-    // Moves the wanted interval to a note in the scale, preferring the smaller interval on a tie
+    // Moves the wanted interval onto a note in the scale, preferring the smaller interval on a tie
     // (so +4 from D in C major gives F, a minor third).
     int snapTarget(int src, int interval) const noexcept
     {
@@ -613,62 +797,86 @@ private:
         return t;
     }
 
-    void rebuildParts()
+    void applySettings(bool immediate)
     {
+        // Harmony lines
         partIntervals.clear();
         const auto& set = partSets()[(size_t) juce::jlimit(0, (int) partSets().size() - 1, settings.parts)];
-        if (settings.unison || set.intervals.empty())
+        if (settings.melody || set.intervals.empty())
             partIntervals.push_back(0);
         for (int iv : set.intervals)
             partIntervals.push_back(iv);
-    }
 
-    void applySettings(bool immediate)
-    {
-        rebuildParts();
-
+        // Venue
         const auto& venue = venues()[(size_t) juce::jlimit(0, (int) venues().size() - 1, settings.venue)];
         juce::Reverb::Parameters rp;
         rp.roomSize = venue.roomSize;
-        rp.damping = juce::jlimit(0.0f, 1.0f, venue.damping + 0.3f * settings.distance);
-        rp.wetLevel = 0.45f;
+        rp.damping = juce::jlimit(0.0f, 1.0f, venue.damping + 0.25f * settings.distance);
+        rp.wetLevel = 0.5f;
         rp.dryLevel = 0.0f;
-        rp.width = juce::jlimit(0.0f, 1.0f, 0.4f + 0.6f * settings.spread);
+        rp.width = juce::jlimit(0.0f, 1.0f, 0.4f + 0.6f * settings.width);
         rp.freezeMode = 0.0f;
         reverb.setParameters(rp);
 
         lowCut.setCutoffFrequency(juce::jlimit(20.0f, 2000.0f, settings.lowCutHz));
-        const float hc = settings.highCutHz * std::pow(0.3f, settings.distance);
-        highCut.setCutoffFrequency(juce::jlimit(400.0f, (float) (sampleRate * 0.45), hc));
+        highCut.setCutoffFrequency(juce::jlimit(1000.0f, (float) (sampleRate * 0.45), settings.highCutHz));
+
+        // Who sings what: spread singers over the sections in proportion to the faders.
+        float total = 0.0f;
+        for (float w : settings.mix) total += juce::jmax(0.0f, w);
+        std::array<float, kNumSections> cumulative {};
+        float acc = 0.0f;
+        for (int i = 0; i < kNumSections; ++i)
+        {
+            acc += total > 0.0f ? juce::jmax(0.0f, settings.mix[(size_t) i]) / total : (i == 0 ? 1.0f : 0.0f);
+            cumulative[(size_t) i] = acc;
+        }
 
         const int size = juce::jlimit(1, kMaxVoices, settings.size);
+        const int numParts = juce::jmax(1, (int) partIntervals.size());
+        for (int i = 0; i < kMaxVoices; ++i)
+        {
+            auto& v = voices[(size_t) i];
+            const float u = std::fmod(0.5f + (float) i * 0.6180339887f, 1.0f);
+            int sec = kNumSections - 1;
+            for (int k = 0; k < kNumSections; ++k)
+                if (u < cumulative[(size_t) k]) { sec = k; break; }
+            v.section = sec;
+            singerSection[(size_t) i].store(sec);
+            v.part = (i / 1) % numParts;
+
+            const float target = i < size ? 1.0f : 0.0f;
+            if (immediate) v.active.setCurrentAndTargetValue(target);
+            else           v.active.setTargetValue(target);
+            if (target > 0.0f && ! v.running)
+            {
+                v.running = true;
+                v.nextSynth = (double) analyzer.samplesWritten();
+                v.numGrains = 0;
+            }
+        }
+
+        const float norm = 1.3f / std::sqrt((float) size);
         if (immediate)
         {
             leadGain.setCurrentAndTargetValue(dbToGain(settings.leadDb));
             crowdGain.setCurrentAndTargetValue(dbToGain(settings.crowdDb));
-            normGain.setCurrentAndTargetValue(1.6f / std::sqrt((float) size + 1.0f));
+            normGain.setCurrentAndTargetValue(norm);
         }
         else
         {
             leadGain.setTargetValue(dbToGain(settings.leadDb));
             crowdGain.setTargetValue(dbToGain(settings.crowdDb));
-            normGain.setTargetValue(1.6f / std::sqrt((float) size + 1.0f));
-        }
-
-        for (int i = 0; i < kMaxVoices; ++i)
-        {
-            auto& v = voices[(size_t) i];
-            const float target = i < size ? 1.0f : 0.0f;
-            if (immediate) v.active.setCurrentAndTargetValue(target);
-            else           v.active.setTargetValue(target);
-            if (target > 0.0f) v.running = true;
-            v.part = partIntervals.empty() ? 0 : i % (int) partIntervals.size();
+            normGain.setTargetValue(norm);
         }
     }
 
     void updateControl()
     {
-        // 1. Harmony: work out each part's shift from the note being sung.
+        const float dt = (float) kControlRate / (float) sampleRate;
+        auto& tracker = analyzer.tracker;
+
+        // 1. What note is being sung, and what each harmony line and section should do.
         if (tracker.takeNewResult())
         {
             if (tracker.isVoiced())
@@ -679,85 +887,186 @@ private:
                 if (srcNote < 0 || ! inScale(srcNote)
                     || std::abs(m - (float) srcNote) > std::abs(m - (float) cand) + 0.25f)
                     srcNote = cand;
+
+                // Sections pick their octave at the start of each phrase, then stay there.
+                if (! haveOctaves || silentTime > 0.15f)
+                {
+                    for (int s = 0; s < kNumSections; ++s)
+                        sectionOct[(size_t) s] = pickOctave(s, m);
+                    haveOctaves = true;
+                }
+                silentTime = 0.0f;
             }
             else
             {
                 detectedMidi.store(-1.0f);
             }
         }
+        if (! tracker.isVoiced()) silentTime += dt;
 
-        for (size_t p = 0; p < partIntervals.size() && p < partTarget.size(); ++p)
+        const float glide = std::exp(-dt / 0.03f);
+        for (size_t p = 0; p < partIntervals.size() && p < partShift.size(); ++p)
         {
             const int iv = partIntervals[p];
-            if (iv == 0)            partTarget[p] = 0.0f;
-            else if (srcNote < 0)   partTarget[p] = (float) iv;   // nothing heard yet
-            else                    partTarget[p] = (float) (snapTarget(srcNote, iv) - srcNote);
-
-            partShift[p] = partTarget[p] + glideCoef * (partShift[p] - partTarget[p]);
+            float target;
+            if (iv == 0)          target = 0.0f;
+            else if (srcNote < 0) target = (float) iv;
+            else                  target = (float) (snapTarget(srcNote, iv) - srcNote);
+            partShift[p] = target + glide * (partShift[p] - target);
         }
 
         // 2. Each singer.
-        const float dt = (float) kControlRate / (float) sampleRate;
         const int size = juce::jlimit(1, kMaxVoices, settings.size);
-        const float v = settings.variation;
+        const float var = settings.variety;
+        const float sourceTract = settings.source == 1 ? 1.16f : 1.0f;
 
-        for (auto& voice : voices)
+        for (int i = 0; i < kMaxVoices; ++i)
         {
-            if (! voice.running) continue;
-            if (! voice.active.isSmoothing() && voice.active.getTargetValue() <= 0.0f)
+            auto& v = voices[(size_t) i];
+            if (! v.running) continue;
+            if (! v.active.isSmoothing() && v.active.getTargetValue() <= 0.0f)
             {
-                voice.running = false;
+                v.running = false;
+                v.numGrains = 0;
                 continue;
             }
 
-            voice.driftPhase += kTwoPi * voice.rDriftRate * dt;
-            if (voice.driftPhase > kTwoPi) voice.driftPhase -= kTwoPi;
-            voice.delayPhase += kTwoPi * voice.rDelayRate * dt;
-            if (voice.delayPhase > kTwoPi) voice.delayPhase -= kTwoPi;
+            v.timing.step(dt, 0.35f, 1.6f, 0.25f, v.rng);
+            v.drift.step(dt, 0.6f, 2.5f, 0.5f, v.rng);
+            v.level.step(dt, 0.25f, 1.0f, 0.12f, v.rng);
 
-            const float cents = settings.detuneCents * (voice.rDetune + 0.35f * std::sin(voice.driftPhase));
-            const float shift = partShift[(size_t) juce::jlimit(0, (int) partShift.size() - 1, voice.part)];
-            voice.ratio = std::exp2((shift + cents * 0.01f) / 12.0f);
+            // Timing: everyone a little apart, plus a wandering lag that grows with Timing.
+            const float wander = 0.5f * (v.timing.value + 1.0f);
+            const float delayMs = 0.5f + 6.0f * v.rBaseMs + settings.timing * 110.0f * std::pow(wander, 1.4f);
+            v.delayTarget = delayMs * 0.001f * (float) sampleRate;
+            if (v.delay < 0.0f) v.delay = v.delayTarget;
+            v.delay = v.delayTarget + std::exp(-dt / 0.2f) * (v.delay - v.delayTarget);
 
-            const float delayMs = 1.5f + settings.looseness * (60.0f * voice.rDelay + 3.0f * std::sin(voice.delayPhase));
-            voice.delayTarget = juce::jmax(0.0f, delayMs * 0.001f * (float) sampleRate);
-            if (voice.delay < 0.0f) voice.delay = voice.delayTarget;
+            // Pitch: harmony line + section octave + own offset, drift and vibrato.
+            v.vibPhase += kTwoPi * v.rVibRate * dt;
+            if (v.vibPhase > kTwoPi) v.vibPhase -= kTwoPi;
+            const float cents = settings.pitchCents * (0.7f * v.rDetune + 0.6f * v.drift.value)
+                              + settings.vibrato * v.rVibDepth * 35.0f * std::sin(v.vibPhase);
 
-            const float pan = size == 1 ? 0.0f : settings.spread * voice.panSign * voice.rPan;
-            const float angle = (pan + 1.0f) * 0.25f * 3.14159265f;
-            voice.panL = std::cos(angle);
-            voice.panR = std::sin(angle);
+            const int part = juce::jlimit(0, (int) partShift.size() - 1, v.part);
+            const float semisTarget = 12.0f * (float) sectionOct[(size_t) v.section] + sectionInterval(v.section)
+                                    + partShift[(size_t) part] + cents * 0.01f;
+            const float glideTau = 0.015f + 0.08f * v.rGlide * (0.3f + var);
+            v.semis = semisTarget + std::exp(-dt / glideTau) * (v.semis - semisTarget);
+            v.ratio = juce::jlimit(0.2f, 4.0f, std::exp2(v.semis / 12.0f));
 
-            voice.level = 1.0f - 0.5f * v * voice.rGain;
+            // Voice size.
+            const auto& sec = sections()[(size_t) v.section];
+            const float tract = v.section == 0 ? sourceTract : sec.tract;
+            const float formantTarget = juce::jlimit(0.7f, 1.5f, tract / sourceTract * (1.0f + 0.07f * var * v.rForm));
+            if (v.formant < 0.0f) v.formant = formantTarget;
+            v.formant = formantTarget + std::exp(-dt / 0.05f) * (v.formant - formantTarget);
 
-            const float lpHz = 11000.0f * (1.0f - 0.7f * v * voice.rDark);
-            const float hpHz = 70.0f + 260.0f * v * voice.rThin;
-            voice.lpA = 1.0f - std::exp(-kTwoPi * lpHz / (float) sampleRate);
-            voice.hpA = 1.0f - std::exp(-kTwoPi * hpHz / (float) sampleRate);
+            // Place on stage: pan, and distance (quieter, duller, more reverb at the back).
+            const float x = size == 1 ? 0.0f : stageX[(size_t) i].load() * settings.width;
+            const float d = juce::jlimit(0.0f, 1.0f, settings.distance * (0.35f + 0.65f * stageY[(size_t) i].load()));
+            const float angle = (x + 1.0f) * 0.25f * 3.14159265f;
+            const float pl = std::cos(angle), pr = std::sin(angle);
+            const float direct = 1.0f / (1.0f + 3.0f * d);
+            const float send = settings.room * (0.5f + 0.9f * d);
+            v.directL = pl * direct; v.directR = pr * direct;
+            v.sendL = pl * send;     v.sendR = pr * send;
+
+            const float levelDb = settings.dynamics * 5.0f * v.level.value - 4.0f * var * v.rLevel;
+            v.gainTarget = juce::Decibels::decibelsToGain(levelDb);
+            if (v.gain <= 0.0f) v.gain = v.gainTarget;
+
+            const float lpHz = 12000.0f * (1.0f - 0.7f * d) * (1.0f - 0.45f * var * v.rDark);
+            const float hpHz = 70.0f + 200.0f * var * v.rThin;
+            v.lpA = 1.0f - std::exp(-kTwoPi * lpHz / (float) sampleRate);
+            v.hpA = 1.0f - std::exp(-kTwoPi * hpHz / (float) sampleRate);
+        }
+    }
+
+    float sectionInterval(int section) const noexcept
+    {
+        if (settings.registerMode != 1) return 0.0f;
+        const int iv = sections()[(size_t) section].choirInterval;
+        if (iv == 0 || std::abs(iv) == 12 || srcNote < 0) return (float) iv;
+        return (float) (snapTarget(srcNote, iv) - srcNote);   // keep the 5ths/4ths in key
+    }
+
+    int pickOctave(int section, float midi) const noexcept
+    {
+        if (section == 0 || settings.registerMode != 0) return 0;
+        const float centre = sections()[(size_t) section].centre;
+        int best = 0;
+        float bestDist = 1000.0f;
+        for (int oct = -2; oct <= 1; ++oct)
+        {
+            const float d = std::abs(midi + 12.0f * (float) oct - centre);
+            if (d < bestDist - 0.01f) { bestDist = d; best = oct; }
+        }
+        return best;
+    }
+
+    void applyVenue(int n)
+    {
+        const auto& venue = venues()[(size_t) juce::jlimit(0, (int) venues().size() - 1, settings.venue)];
+        const int lineLen = (int) preDelayL.size();
+        const int preDelaySamples = juce::jlimit(1, lineLen - 1, (int) (venue.preDelayMs * 0.001 * sampleRate));
+        const int echoSamples = juce::jlimit(1, lineLen - 1, (int) (venue.echoMs * 0.001 * sampleRate));
+        const bool useEcho = venue.echoLevel > 0.0f;
+        const float echoLpA = 1.0f - std::exp(-kTwoPi * 2500.0f / (float) sampleRate);
+
+        for (int s = 0; s < n; ++s)
+        {
+            preDelayL[(size_t) lineWrite] = wetL[(size_t) s];
+            preDelayR[(size_t) lineWrite] = wetR[(size_t) s];
+            const int preRead = (lineWrite - preDelaySamples + lineLen) % lineLen;
+            const float pl = preDelayL[(size_t) preRead];
+            const float pr = preDelayR[(size_t) preRead];
+
+            if (useEcho)
+            {
+                const int echoRead = (lineWrite - echoSamples + lineLen) % lineLen;
+                echoLpL += echoLpA * (echoL[(size_t) echoRead] - echoLpL);
+                echoLpR += echoLpA * (echoR[(size_t) echoRead] - echoLpR);
+                echoL[(size_t) lineWrite] = pl + echoLpR * venue.echoFeedback;   // ping-pong
+                echoR[(size_t) lineWrite] = pr + echoLpL * venue.echoFeedback;
+                directL[(size_t) s] += echoLpL * venue.echoLevel;
+                directR[(size_t) s] += echoLpR * venue.echoLevel;
+            }
+            else
+            {
+                echoL[(size_t) lineWrite] = echoR[(size_t) lineWrite] = 0.0f;
+            }
+
+            wetL[(size_t) s] = pl;
+            wetR[(size_t) s] = pr;
+            lineWrite = (lineWrite + 1) % lineLen;
         }
     }
 
     Settings settings;
     double sampleRate = 44100.0;
+    int latency = 2205;
 
+    Analyzer analyzer;
     std::array<Voice, kMaxVoices> voices;
     Window window;
-    PitchTracker tracker;
 
     std::vector<int> partIntervals { 0 };
-    std::array<float, 8> partShift {}, partTarget {};
+    std::array<float, 8> partShift {};
+    std::array<int, kNumSections> sectionOct {};
+    bool haveOctaves = false;
+    float silentTime = 1.0f;
     int srcNote = -1;
-    float glideCoef = 0.9f, smoothedDelayCoef = 0.99f;
     int controlCountdown = 0;
 
     juce::SmoothedValue<float> leadGain, crowdGain, normGain;
     juce::dsp::StateVariableTPTFilter<float> lowCut, highCut;
     juce::Reverb reverb;
 
-    std::vector<float> preDelayL, preDelayR, echoL, echoR;
-    int lineWrite = 0;
+    std::vector<float> preDelayL, preDelayR, echoL, echoR, leadL, leadR;
+    int lineWrite = 0, leadWrite = 0;
     float echoLpL = 0.0f, echoLpR = 0.0f;
-    std::vector<float> directL, directR, wetL, wetR;
+    std::vector<float> directL, directR, wetL, wetR, dryL, dryR;
 
     std::atomic<float> detectedMidi { -1.0f };
 };

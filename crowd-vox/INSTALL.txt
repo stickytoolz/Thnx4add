@@ -17,6 +17,8 @@ Mac
 
 Quick start
   - Pick the "Stadium Sing-Along" preset (the default) on your lead vocal.
-  - Set Key and Scale to your song's key. This matters for the harmony presets.
+  - Set "My voice" to Male or Female so the crowd's men and women sound right.
+  - Set Key and Scale to your song's key. This matters for the harmony and choir presets.
+  - Drag singers around on the Stage, and use the Who's Singing faders to change the crowd's mix.
   - Turn Crowd up/down to taste. Lead 0 dB keeps your original vocal on top.
   - Put it on a copy of the vocal with Lead at -60 dB (off) if you want the crowd on its own track.
