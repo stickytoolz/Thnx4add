@@ -42,6 +42,7 @@ target_sources(CrowdVox PRIVATE
 target_include_directories(CrowdVox PRIVATE Source)
 
 target_compile_definitions(CrowdVox PUBLIC
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0

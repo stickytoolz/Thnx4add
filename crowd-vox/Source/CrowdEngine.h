@@ -27,7 +27,7 @@ namespace crowdvox
 {
 
 constexpr int kMaxVoices = 64;
-constexpr int kNumSections = 6;
+constexpr int kNumSections = 7;
 constexpr float kTwoPi = 6.283185307179586f;
 
 //==============================================================================
@@ -89,6 +89,7 @@ inline const std::array<SectionDef, kNumSections>& sections()
         { "Tenor",     1.00f, 57.0f,  0 },
         { "Baritone",  0.94f, 52.0f, -5 },
         { "Bass",      0.87f, 47.0f, -12 },
+        { "Kids",      1.36f, 72.0f,  12 },
     } };
     return s;
 }
@@ -105,18 +106,34 @@ inline const juce::StringArray& sourceNames()
     return n;
 }
 
-struct VenueDef { const char* name; float roomSize, damping, preDelayMs, echoMs, echoFeedback, echoLevel; };
+struct VenueDef { const char* name; float size, rt60, damping, preDelayMs, echoMs, echoFeedback, echoLevel; };
 
 inline const std::vector<VenueDef>& venues()
 {
     static const std::vector<VenueDef> v {
-        { "Studio",  0.35f, 0.60f,  4.0f,   0.0f, 0.00f, 0.00f },
-        { "Club",    0.58f, 0.50f, 12.0f,   0.0f, 0.00f, 0.00f },
-        { "Church",  0.86f, 0.25f, 25.0f,   0.0f, 0.00f, 0.00f },
-        { "Arena",   0.90f, 0.45f, 45.0f, 210.0f, 0.25f, 0.22f },
-        { "Stadium", 0.96f, 0.35f, 70.0f, 340.0f, 0.35f, 0.30f },
+        { "Studio",  0.45f, 0.6f, 0.60f,  4.0f,   0.0f, 0.00f, 0.00f },
+        { "Club",    0.80f, 1.3f, 0.50f, 12.0f,   0.0f, 0.00f, 0.00f },
+        { "Church",  1.50f, 3.4f, 0.30f, 25.0f,   0.0f, 0.00f, 0.00f },
+        { "Arena",   1.90f, 2.8f, 0.45f, 45.0f, 210.0f, 0.25f, 0.22f },
+        { "Stadium", 2.30f, 3.8f, 0.40f, 70.0f, 340.0f, 0.35f, 0.30f },
     };
     return v;
+}
+
+// Microphone colour on the crowd: high-pass, low shelf, presence peak, high shelf.
+struct MicDef { const char* name; float hpHz, lowHz, lowDb, peakHz, peakDb, peakQ, highHz, highDb; };
+
+inline const std::vector<MicDef>& mics()
+{
+    static const std::vector<MicDef> m {
+        { "Clean",             20.0f, 200.0f,  0.0f, 3000.0f,  0.0f, 1.0f, 10000.0f,  0.0f },
+        { "Vintage Tube",      30.0f, 180.0f,  2.0f, 4500.0f,  2.0f, 0.8f, 11000.0f, -1.5f },
+        { "Stage Dynamic",     90.0f, 250.0f, -1.0f, 4500.0f,  4.0f, 1.0f, 10000.0f, -6.0f },
+        { "Ribbon",            40.0f, 150.0f,  2.5f, 2500.0f, -1.0f, 0.7f,  6000.0f, -7.0f },
+        { "Bright Condenser",  40.0f, 200.0f,  0.0f, 8000.0f,  3.0f, 0.7f, 12000.0f,  3.0f },
+        { "Room (far)",       120.0f, 300.0f, -2.0f, 1500.0f,  1.5f, 0.6f,  8000.0f, -5.0f },
+    };
+    return m;
 }
 
 //==============================================================================
@@ -128,7 +145,7 @@ struct Settings
     bool  melody = true;       // crowd sings your melody (besides any harmony parts)
     int   registerMode = 0;    // 0 natural, 1 choir intervals, 2 same note
     int   source = 0;          // 0 male, 1 female (your voice)
-    std::array<float, kNumSections> mix { 0.0f, 0.6f, 0.8f, 1.0f, 0.6f, 0.4f };   // 0..1 each
+    std::array<float, kNumSections> mix { 0.0f, 0.6f, 0.8f, 1.0f, 0.6f, 0.4f, 0.0f };   // 0..1 each
     int   size = 24;           // singers
     float width = 0.9f;        // 0..1
     float distance = 0.4f;     // 0..1 how far back the crowd stands
@@ -137,10 +154,16 @@ struct Settings
     float vibrato = 0.4f;      // 0..1
     float dynamics = 0.5f;     // 0..1
     float variety = 0.7f;      // 0..1 how different the singers' voices are
+    float breath = 0.4f;       // 0..1 how airy/breathy the singers are
+    float grit = 0.0f;         // 0..1 shouting rasp
+    int   mic = 0;
     int   venue = 4;
     float room = 0.5f;         // 0..1
     float lowCutHz = 120.0f;
     float highCutHz = 12000.0f;
+    // When not empty, these are the exact lines the crowd sings (semitones from your note,
+    // snapped to the key), replacing parts/melody. Used by the stem renderer.
+    std::vector<int> customIntervals;
 };
 
 //==============================================================================
@@ -190,6 +213,172 @@ public:
 private:
     static constexpr int kSize = 2048;
     std::array<float, kSize + 1> table {};
+};
+
+//==============================================================================
+// Standard RBJ biquad.
+struct Biquad
+{
+    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+
+    float process(float x) noexcept
+    {
+        const float y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+    void reset() noexcept { z1 = z2 = 0.0f; }
+
+    void set(double nb0, double nb1, double nb2, double na0, double na1, double na2) noexcept
+    {
+        b0 = (float) (nb0 / na0); b1 = (float) (nb1 / na0); b2 = (float) (nb2 / na0);
+        a1 = (float) (na1 / na0); a2 = (float) (na2 / na0);
+    }
+    void setPeak(double sr, double f, double q, double db) noexcept
+    {
+        const double A = std::pow(10.0, db / 40.0), w = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double al = std::sin(w) / (2.0 * q), c = std::cos(w);
+        set(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
+    }
+    void setLowShelf(double sr, double f, double db) noexcept
+    {
+        const double A = std::pow(10.0, db / 40.0), w = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double c = std::cos(w), al = std::sin(w) / 2.0 * std::sqrt(2.0), sa = 2.0 * std::sqrt(A) * al;
+        set(A * ((A + 1) - (A - 1) * c + sa), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - sa),
+            (A + 1) + (A - 1) * c + sa, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - sa);
+    }
+    void setHighShelf(double sr, double f, double db) noexcept
+    {
+        const double A = std::pow(10.0, db / 40.0), w = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double c = std::cos(w), al = std::sin(w) / 2.0 * std::sqrt(2.0), sa = 2.0 * std::sqrt(A) * al;
+        set(A * ((A + 1) + (A - 1) * c + sa), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sa),
+            (A + 1) - (A - 1) * c + sa, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sa);
+    }
+    void setHighPass(double sr, double f, double q = 0.7071) noexcept
+    {
+        const double w = 2.0 * juce::MathConstants<double>::pi * f / sr, c = std::cos(w), al = std::sin(w) / (2.0 * q);
+        set((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al);
+    }
+};
+
+//==============================================================================
+// Feedback-delay-network reverb: 8 lines, Householder mixing, input diffusion,
+// damping in the loop and slow modulation so long tails stay smooth (no metallic ring).
+class FdnReverb
+{
+public:
+    void prepare(double sampleRate)
+    {
+        sr = sampleRate;
+        const int maxLen = (int) (sr * 0.2) + 16;
+        for (auto& l : lines) l.assign((size_t) maxLen, 0.0f);
+        const float apMs[4] = { 4.7f, 3.6f, 12.7f, 9.3f };
+        for (int i = 0; i < 4; ++i)
+        {
+            apL[(size_t) i].init((int) (apMs[i] * 0.001 * sr), 0.7f);
+            apR[(size_t) i].init((int) (apMs[i] * 1.13f * 0.001 * sr), 0.7f);
+        }
+        setVenue(1.0f, 2.0f, 0.4f, 1.0f);
+        reset();
+    }
+
+    void reset()
+    {
+        for (auto& l : lines) std::fill(l.begin(), l.end(), 0.0f);
+        for (auto& a : apL) a.clear();
+        for (auto& a : apR) a.clear();
+        pos = 0;
+        lp.fill(0.0f);
+        lfo = 0.0f;
+    }
+
+    void setVenue(float size, float rt60, float damping, float newWidth)
+    {
+        static const float baseMs[kLines] = { 31.3f, 37.9f, 41.9f, 47.3f, 53.9f, 61.1f, 67.9f, 74.3f };
+        const int maxLen = (int) lines[0].size() - 8;
+        for (int i = 0; i < kLines; ++i)
+        {
+            len[(size_t) i] = juce::jlimit(16.0f, (float) maxLen - 12.0f, baseMs[i] * 0.001f * (float) sr * size);
+            gain[(size_t) i] = std::pow(10.0f, -3.0f * len[(size_t) i] / (juce::jmax(0.1f, rt60) * (float) sr));
+        }
+        const float dampHz = 1800.0f + (1.0f - damping) * 9000.0f;
+        lpA = 1.0f - std::exp(-kTwoPi * dampHz / (float) sr);
+        width = newWidth;
+    }
+
+    // In place: the send signal in, the reverb out.
+    void process(float* l, float* r, int n) noexcept
+    {
+        const int size = (int) lines[0].size();
+        const float lfoInc = kTwoPi * 0.31f / (float) sr;
+        const float modDepth = (float) sr * 0.0004f;
+        for (int s = 0; s < n; ++s)
+        {
+            float inL = l[s], inR = r[s];
+            for (auto& a : apL) inL = a.process(inL);
+            for (auto& a : apR) inR = a.process(inR);
+
+            lfo += lfoInc;
+            if (lfo > kTwoPi) lfo -= kTwoPi;
+
+            std::array<float, kLines> out {};
+            float sum = 0.0f;
+            for (int i = 0; i < kLines; ++i)
+            {
+                float d = len[(size_t) i];
+                if (i == 0) d += modDepth * std::sin(lfo);
+                if (i == 5) d += modDepth * std::sin(lfo * 1.37f + 1.0f);
+                const float rp = (float) pos - d;
+                const float fl = std::floor(rp);
+                const int i0 = ((int) fl % size + size) % size;
+                const int i1 = (i0 + 1) % size;
+                const float fr = rp - fl;
+                const float o = lines[(size_t) i][(size_t) i0] + fr * (lines[(size_t) i][(size_t) i1] - lines[(size_t) i][(size_t) i0]);
+                out[(size_t) i] = o;
+                lp[(size_t) i] += lpA * (o - lp[(size_t) i]);
+                sum += lp[(size_t) i] * gain[(size_t) i];
+            }
+            const float hh = sum * (2.0f / (float) kLines);
+            for (int i = 0; i < kLines; ++i)
+            {
+                const float in = (i & 1) ? inR : inL;
+                lines[(size_t) i][(size_t) pos] = lp[(size_t) i] * gain[(size_t) i] - hh + in * ((i & 2) ? 0.35f : -0.35f);
+            }
+            pos = (pos + 1) % size;
+
+            const float wl = 0.35f * (out[0] + out[2] + out[4] + out[6]);
+            const float wr = 0.35f * (out[1] + out[3] + out[5] + out[7]);
+            const float mid = 0.5f * (wl + wr), side = 0.5f * (wl - wr) * width;
+            l[s] = mid + side;
+            r[s] = mid - side;
+        }
+    }
+
+private:
+    static constexpr int kLines = 8;
+
+    struct Allpass
+    {
+        std::vector<float> buf; int p = 0; float g = 0.7f;
+        void init(int length, float gain) { buf.assign((size_t) juce::jmax(1, length), 0.0f); g = gain; p = 0; }
+        void clear() { std::fill(buf.begin(), buf.end(), 0.0f); p = 0; }
+        float process(float x) noexcept
+        {
+            const float d = buf[(size_t) p];
+            const float y = -g * x + d;
+            buf[(size_t) p] = x + g * y;
+            p = (p + 1) % (int) buf.size();
+            return y;
+        }
+    };
+
+    double sr = 44100.0;
+    std::array<std::vector<float>, kLines> lines;
+    std::array<float, kLines> len {}, gain {}, lp {};
+    std::array<Allpass, 4> apL, apR;
+    float lpA = 0.3f, width = 1.0f, lfo = 0.0f;
+    int pos = 0;
 };
 
 //==============================================================================
@@ -489,6 +678,13 @@ public:
             v.rDark     = r.next();
             v.rThin     = r.next();
             v.rGlide    = r.next();
+            v.rBreath   = r.next();
+            // Each singer's own vocal-tract "signature": a resonance up where voices ring (2-4 kHz)
+            // and one in the body of the voice (300-900 Hz), each boosted or cut.
+            v.rSigF1    = r.next();
+            v.rSigG1    = r.bipolar();
+            v.rSigF2    = r.next();
+            v.rSigG2    = r.bipolar();
             // Spread singers evenly over the stage, then jitter: x in [-1, 1], depth in [0, 1].
             // (a different sequence from the one that picks sections, so sections mix across the stage)
             const float gx = std::fmod(0.13f + (float) i * 0.7548776662f, 1.0f);
@@ -501,7 +697,13 @@ public:
     void prepare(double newSampleRate, int maxBlockSize)
     {
         sampleRate = newSampleRate;
+        partIntervals.reserve(16);
+        lastSignatureVariety = -1.0f;
+        lastMic = -1;
         latency = (int) std::ceil(sampleRate * 0.050);   // room for one long pitch period either side
+        breathEnvA = 1.0f - (float) std::exp(-1.0 / (0.010 * sampleRate));
+        breathLpA = 1.0f - (float) std::exp(-kTwoPi * 1200.0 / sampleRate);
+        breathTopA = 1.0f - (float) std::exp(-kTwoPi * 5500.0 / sampleRate);
 
         analyzer.prepare(sampleRate);
 
@@ -511,7 +713,7 @@ public:
         highCut.prepare(spec);
         highCut.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
 
-        reverb.setSampleRate(sampleRate);
+        reverb.prepare(sampleRate);
 
         const int lineLen = (int) (sampleRate * 0.5) + 4;
         preDelayL.assign((size_t) lineLen, 0.0f);
@@ -547,6 +749,8 @@ public:
             v.gain = 0.0f;
         }
         lowCut.reset();
+        for (auto& b : micL) b.reset();
+        for (auto& b : micR) b.reset();
         highCut.reset();
         reverb.reset();
         std::fill(preDelayL.begin(), preDelayL.end(), 0.0f);
@@ -611,6 +815,18 @@ public:
                 if (! v.running) continue;
 
                 float y = renderVoice(v, now);
+
+                // Breath: air noise that follows this singer's own syllables.
+                v.breathEnv += breathEnvA * (std::abs(y) - v.breathEnv);
+                const float noise = v.rng.bipolar();
+                v.breathLp += breathLpA * (noise - v.breathLp);          // remove the lows...
+                v.breathTop += breathTopA * ((noise - v.breathLp) - v.breathTop);   // ...and the fizz
+                y += v.breathTop * v.breathEnv * v.breathAmt;
+
+                // Their own vocal tract, then shout rasp.
+                y = v.sig2.process(v.sig1.process(y));
+                if (v.drive > 1.01f) y = std::tanh(y * v.drive) * v.driveNorm;
+
                 v.lp += v.lpA * (y - v.lp);
                 v.hp += v.hpA * (v.lp - v.hp);
                 v.gain += 0.003f * (v.gainTarget - v.gain);
@@ -628,14 +844,16 @@ public:
         }
 
         applyVenue(n);
-        reverb.processStereo(wetL.data(), wetR.data(), n);
+        reverb.process(wetL.data(), wetR.data(), n);
 
         for (int s = 0; s < n; ++s)
         {
             const float lg = leadGain.getNextValue();
             const float cg = crowdGain.getNextValue();
-            const float crowdL = (directL[(size_t) s] + wetL[(size_t) s]) * cg;
-            const float crowdR = (directR[(size_t) s] + wetR[(size_t) s]) * cg;
+            float crowdL = (directL[(size_t) s] + wetL[(size_t) s]) * cg;
+            float crowdR = (directR[(size_t) s] + wetR[(size_t) s]) * cg;
+            for (auto& b : micL) crowdL = b.process(crowdL);
+            for (auto& b : micR) crowdR = b.process(crowdR);
 
             if (chR != nullptr)
             {
@@ -677,6 +895,9 @@ private:
         // fixed traits
         float rDetune = 0, rBaseMs = 0, rVibRate = 5, rVibDepth = 1, vibPhase = 0;
         float rForm = 0, rLevel = 0, rDark = 0, rThin = 0, rGlide = 0;
+        float rBreath = 0, rSigF1 = 0, rSigG1 = 0, rSigF2 = 0, rSigG2 = 0;
+        Biquad sig1, sig2;
+        float breathEnv = 0.0f, breathLp = 0.0f, breathTop = 0.0f, breathAmt = 0.0f, drive = 1.0f, driveNorm = 1.0f;
 
         // wandering traits
         Wander timing, drift, level;
@@ -751,10 +972,11 @@ private:
             gr.len = len;
             gr.invLen = 1.0f / (float) len;
             gr.pos = 0;
-            gr.gain = gain;
+            gr.gain = gain * (1.0f + shimmer * v.rng.bipolar());   // cycle-to-cycle loudness wobble
             gr.start = (double) m.pos - 0.5 * (double) len * (double) f;
         }
 
+        if (m.voiced) spacing *= 1.0f + jitter * v.rng.bipolar();   // cycle-to-cycle pitch wobble
         v.nextSynth += juce::jmax(16.0f, spacing);
         if (v.nextSynth < (double) now) v.nextSynth = (double) now + juce::jmax(16.0f, spacing);
     }
@@ -801,22 +1023,53 @@ private:
     {
         // Harmony lines
         partIntervals.clear();
-        const auto& set = partSets()[(size_t) juce::jlimit(0, (int) partSets().size() - 1, settings.parts)];
-        if (settings.melody || set.intervals.empty())
-            partIntervals.push_back(0);
-        for (int iv : set.intervals)
-            partIntervals.push_back(iv);
+        if (! settings.customIntervals.empty())
+        {
+            for (int iv : settings.customIntervals)
+                if (partIntervals.size() < 8) partIntervals.push_back(iv);
+        }
+        else
+        {
+            const auto& set = partSets()[(size_t) juce::jlimit(0, (int) partSets().size() - 1, settings.parts)];
+            if (settings.melody || set.intervals.empty())
+                partIntervals.push_back(0);
+            for (int iv : set.intervals)
+                partIntervals.push_back(iv);
+        }
+
+        // Natural roughness: real voices never repeat a cycle exactly.
+        jitter = 0.003f + 0.009f * settings.variety + 0.02f * settings.grit;
+        shimmer = 0.04f + 0.10f * settings.variety + 0.15f * settings.grit;
+
+        // Microphone
+        if (settings.mic != lastMic)
+        {
+            lastMic = settings.mic;
+            const auto& mc = mics()[(size_t) juce::jlimit(0, (int) mics().size() - 1, settings.mic)];
+            for (auto* bank : { &micL, &micR })
+            {
+                (*bank)[0].setHighPass(sampleRate, mc.hpHz);
+                (*bank)[1].setLowShelf(sampleRate, mc.lowHz, mc.lowDb);
+                (*bank)[2].setPeak(sampleRate, mc.peakHz, mc.peakQ, mc.peakDb);
+                (*bank)[3].setHighShelf(sampleRate, juce::jmin((double) mc.highHz, sampleRate * 0.45), mc.highDb);
+            }
+        }
+
+        // Each singer's vocal tract signature (only recomputed when Variety moves).
+        if (std::abs(settings.variety - lastSignatureVariety) > 0.005f)
+        {
+            lastSignatureVariety = settings.variety;
+            for (auto& v : voices)
+            {
+                v.sig1.setPeak(sampleRate, 2000.0 + 2200.0 * v.rSigF1, 1.6, 4.0 * settings.variety * v.rSigG1 - 1.0 * settings.variety);
+                v.sig2.setPeak(sampleRate, 300.0 + 600.0 * v.rSigF2, 1.2, 4.0 * settings.variety * v.rSigG2);
+            }
+        }
 
         // Venue
         const auto& venue = venues()[(size_t) juce::jlimit(0, (int) venues().size() - 1, settings.venue)];
-        juce::Reverb::Parameters rp;
-        rp.roomSize = venue.roomSize;
-        rp.damping = juce::jlimit(0.0f, 1.0f, venue.damping + 0.25f * settings.distance);
-        rp.wetLevel = 0.5f;
-        rp.dryLevel = 0.0f;
-        rp.width = juce::jlimit(0.0f, 1.0f, 0.4f + 0.6f * settings.width);
-        rp.freezeMode = 0.0f;
-        reverb.setParameters(rp);
+        reverb.setVenue(venue.size, venue.rt60, juce::jlimit(0.0f, 1.0f, venue.damping + 0.25f * settings.distance),
+                        juce::jlimit(0.0f, 1.0f, 0.4f + 0.6f * settings.width));
 
         lowCut.setCutoffFrequency(juce::jlimit(20.0f, 2000.0f, settings.lowCutHz));
         highCut.setCutoffFrequency(juce::jlimit(1000.0f, (float) (sampleRate * 0.45), settings.highCutHz));
@@ -978,6 +1231,9 @@ private:
 
             const float lpHz = 12000.0f * (1.0f - 0.7f * d) * (1.0f - 0.45f * var * v.rDark);
             const float hpHz = 70.0f + 200.0f * var * v.rThin;
+            v.breathAmt = settings.breath * (0.3f + 0.7f * v.rBreath) * 0.5f;
+            v.drive = 1.0f + 8.0f * settings.grit * (0.5f + 0.5f * v.rBreath);
+            v.driveNorm = 1.0f / std::tanh(v.drive * 0.25f) * 0.25f;
             v.lpA = 1.0f - std::exp(-kTwoPi * lpHz / (float) sampleRate);
             v.hpA = 1.0f - std::exp(-kTwoPi * hpHz / (float) sampleRate);
         }
@@ -1061,7 +1317,12 @@ private:
 
     juce::SmoothedValue<float> leadGain, crowdGain, normGain;
     juce::dsp::StateVariableTPTFilter<float> lowCut, highCut;
-    juce::Reverb reverb;
+    FdnReverb reverb;
+    std::array<Biquad, 4> micL, micR;
+    int lastMic = -1;
+    float lastSignatureVariety = -1.0f;
+    float jitter = 0.005f, shimmer = 0.08f;
+    float breathEnvA = 0.003f, breathLpA = 0.2f, breathTopA = 0.5f;
 
     std::vector<float> preDelayL, preDelayR, echoL, echoR, leadL, leadR;
     int lineWrite = 0, leadWrite = 0;

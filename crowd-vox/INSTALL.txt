@@ -22,3 +22,9 @@ Quick start
   - Drag singers around on the Stage, and use the Who's Singing faders to change the crowd's mix.
   - Turn Crowd up/down to taste. Lead 0 dB keeps your original vocal on top.
   - Put it on a copy of the vocal with Lead at -60 dB (off) if you want the crowd on its own track.
+
+Choir stems (CREATE STEMS tab)
+  - Drop a dry vocal file on the plugin, or press "Capture from track" and play the vocal.
+  - Choose a choir model, mic, key and layers, then press CREATE VOCALS.
+  - Drag the stems from the plugin straight onto the FL Studio Playlist.
+    (They're also saved in Documents\Crowd Vox Stems.)

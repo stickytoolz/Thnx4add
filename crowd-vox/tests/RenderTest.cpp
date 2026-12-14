@@ -7,6 +7,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "CrowdEngine.h"
 #include "Presets.h"
+#include "StemRenderer.h"
 
 #include <chrono>
 #include <cstdio>
@@ -171,7 +172,7 @@ Settings fromPreset(const Preset& p)
     for (int i = 0; i < kNumSections; ++i) s.mix[(size_t) i] = p.mix[(size_t) i] * 0.01f;
     s.size = p.size; s.width = p.width * 0.01f; s.distance = p.distance * 0.01f;
     s.timing = p.timing * 0.01f; s.pitchCents = p.pitch; s.vibrato = p.vibrato * 0.01f;
-    s.dynamics = p.dynamics * 0.01f; s.variety = p.variety * 0.01f;
+    s.dynamics = p.dynamics * 0.01f; s.variety = p.variety * 0.01f; s.breath = p.breath * 0.01f; s.mic = p.mic;
     s.venue = p.venue; s.room = p.room * 0.01f; s.lowCutHz = p.lowCut; s.highCutHz = p.highCut;
     s.leadDb = p.leadDb; s.crowdDb = p.crowdDb;
     return s;
@@ -185,7 +186,7 @@ Settings soloSinger(int section, int registerMode, int parts, bool melody)
     s.mix[(size_t) section] = 1.0f;
     s.registerMode = registerMode; s.parts = parts; s.melody = melody;
     s.size = 1; s.width = 0; s.distance = 0; s.timing = 0; s.pitchCents = 0; s.vibrato = 0;
-    s.dynamics = 0; s.variety = 0; s.venue = 0; s.room = 0; s.lowCutHz = 20; s.highCutHz = 20000;
+    s.dynamics = 0; s.variety = 0; s.breath = 0; s.grit = 0; s.venue = 0; s.room = 0; s.lowCutHz = 20; s.highCutHz = 20000;
     s.leadDb = -60; s.crowdDb = 0;
     return s;
 }
@@ -248,6 +249,11 @@ int main(int argc, char** argv)
         failures += checkNotes("Alto in Choir Intervals (a 5th up, in key)", r, { 67, 69, 71, 74, 71, 69, 67, 64 });
     }
 
+    {
+        auto r = render(vocal, soloSinger(6, 0, 0, true));
+        failures += checkNotes("Kids section (an octave up)", r, { 72, 74, 76, 79, 76, 74, 72, 69 });
+    }
+
     // 4. Voice size changes without changing the note.
     {
         const auto me = render(vocal, soloSinger(0, 2, 0, true));
@@ -292,7 +298,45 @@ int main(int argc, char** argv)
     }
     juce::ignoreUnused(audioSeconds);
 
-    // 6. Optional: run real vocals through a few presets.
+    // 6. Stems: each layer lines up with the vocal (no latency offset) and sings the right line.
+    {
+        std::printf("Stems (Gospel Choir model, dry, 1 singer per layer):\n");
+        auto model = choirModels[0];
+        model.timing = 0; model.pitch = 0; model.vibrato = 0; model.variety = 0; model.breath = 0;
+        for (int li : { 1, 2, 3 })
+        {
+            auto st = stemSettings(model, stemLayers[li], 0, 0, 0, 1, 0, false);
+            st.mix.fill(0.0f); st.mix[0] = 1.0f;   // one singer with your voice size
+            const auto stem = StemRenderer::renderStem(vocal, kRate, st);
+            RenderResult r { stem, 0, 0.0 };
+            std::vector<int> expected;
+            for (int n : kMelody)
+                expected.push_back(li == 1 ? n + 12 : li == 2 ? n - 12 : n + std::vector<int>{ 4, 3, 3, 4, 3, 3, 4, 3 }[expected.size()]);
+            failures += checkNotes(stemLayers[li].name, r, expected);
+        }
+
+        // A full stem renders cleanly and fast.
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto full = StemRenderer::renderStem(vocal, kRate, stemSettings(choirModels[1], stemLayers[0], 0, 0, 0, 32, 1, true));
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        float peak = 0.0f;
+        const bool ok = finiteAndSane(full, peak) && peak > 0.05f;
+        std::printf("  Stadium Crowd main stem, 32 singers: peak %.2f, %.0fx real time %s\n", peak, full.getNumSamples() / kRate / secs, ok ? "ok" : "BAD");
+        failures += ok ? 0 : 1;
+        writeWav(full, outDir.getChildFile("stem_stadium_main.wav"));
+
+        for (int m = 0; m < numChoirModels; ++m)
+        {
+            const auto a = StemRenderer::renderStem(vocal, kRate, stemSettings(choirModels[m], stemLayers[0], 0, 0, 0, 24, 1, true));
+            float pk = 0.0f;
+            const bool good = finiteAndSane(a, pk) && pk > 0.05f;
+            std::printf("  model %-16s peak %.2f %s\n", choirModels[m].name, pk, good ? "ok" : "BAD");
+            failures += good ? 0 : 1;
+            writeWav(a, outDir.getChildFile(juce::String("model_") + juce::String(choirModels[m].name).replaceCharacter(' ', '_').removeCharacters("()'") + ".wav"));
+        }
+    }
+
+    // 7. Optional: run real vocals through a few presets.
     for (int a = 2; a < argc; ++a)
     {
         juce::AudioFormatManager fm;
@@ -310,7 +354,27 @@ int main(int argc, char** argv)
                                                           .removeCharacters("()+'") + ".wav"),
                          reader->sampleRate);
             }
-            std::printf("Rendered %s through 4 presets\n", argv[a]);
+            // Choir models as stems, plus a full Gospel stack (main + octave down + 3rd above).
+            juce::AudioBuffer<float> stack;
+            for (int m = 0; m < numChoirModels; ++m)
+            {
+                const auto main = StemRenderer::renderStem(in, reader->sampleRate,
+                                                           stemSettings(choirModels[m], stemLayers[0], 0, 0, 0, 24, 1, true));
+                writeWav(main, outDir.getChildFile(f.getFileNameWithoutExtension() + "_stem_" +
+                                                   juce::String(choirModels[m].name).replaceCharacter(' ', '_').removeCharacters("()'") + ".wav"),
+                         reader->sampleRate);
+                if (m == 0) stack.makeCopyOf(main);
+            }
+            for (int li : { 2, 3 })
+            {
+                const auto layer = StemRenderer::renderStem(in, reader->sampleRate,
+                                                            stemSettings(choirModels[0], stemLayers[li], 0, 0, 0, 24, 1, true));
+                for (int ch = 0; ch < 2; ++ch)
+                    stack.addFrom(ch, 0, layer, ch, 0, juce::jmin(stack.getNumSamples(), layer.getNumSamples()), 0.7f);
+            }
+            stack.applyGain(0.97f / juce::jmax(0.01f, stack.getMagnitude(0, stack.getNumSamples())));
+            writeWav(stack, outDir.getChildFile(f.getFileNameWithoutExtension() + "_gospel_stack.wav"), reader->sampleRate);
+            std::printf("Rendered %s through 4 presets and %d choir models\n", argv[a], numChoirModels);
         }
     }
 
