@@ -36,7 +36,8 @@ Presets don't change Key and Scale.
 ## Getting the plugin
 
 Every push that changes `crowd-vox/` runs the **Build Crowd Vox plugin** GitHub Action.
-Open the run under the repository's Actions tab and download **CrowdVox-Windows-VST3** or **CrowdVox-macOS**.
+Open the run under the repository's Actions tab and download **CrowdVox-Windows-VST3**.
+The Mac build runs only when started by hand: Actions → Build Crowd Vox plugin → Run workflow. It produces **CrowdVox-macOS**.
 See `INSTALL.txt` for where to put it.
 
 ## Building it yourself

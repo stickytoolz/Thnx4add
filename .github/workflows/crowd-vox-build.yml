@@ -29,8 +29,12 @@ jobs:
           name: CrowdVox-Windows-VST3
           path: out
 
+  # Mac runners may not be available on this account; run this one by hand
+  # (Actions > Build Crowd Vox plugin > Run workflow).
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Configure
