@@ -41,7 +41,7 @@ See `INSTALL.txt` for where to put it.
 
 ## Building it yourself
 
-Needs CMake 3.22+ and a C++17 compiler (Visual Studio 2022 on Windows, Xcode on Mac). JUCE is downloaded automatically.
+Needs CMake 3.22+ and a C++17 compiler (Visual Studio 2022 or newer on Windows, Xcode on Mac). JUCE is downloaded automatically.
 
 ```
 cmake -S crowd-vox -B build
