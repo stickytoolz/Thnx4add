@@ -11,7 +11,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -S crowd-vox -B build -A x64
       - name: Build
@@ -24,7 +24,7 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item -Recurse "build/CrowdVox_artefacts/Release/VST3/Crowd Vox.vst3" out/
           Copy-Item crowd-vox/INSTALL.txt out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: CrowdVox-Windows-VST3
           path: out
@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -S crowd-vox -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
       - name: Build
@@ -50,7 +50,7 @@ jobs:
           cp -R "build/CrowdVox_artefacts/Release/AU/Crowd Vox.component" out/
           cp crowd-vox/INSTALL.txt out/
           ditto -c -k --sequesterRsrc out CrowdVox-macOS.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: CrowdVox-macOS
           path: CrowdVox-macOS.zip
