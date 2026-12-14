@@ -7,6 +7,9 @@ on:
       - ".github/workflows/crowd-vox-build.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -28,6 +31,20 @@ jobs:
         with:
           name: CrowdVox-Windows-VST3
           path: out
+      # Public download link that needs no GitHub login:
+      # https://github.com/stickytoolz/Thnx4add/releases/download/crowd-vox-latest/CrowdVox-Windows.zip
+      - name: Publish download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path out/* -DestinationPath CrowdVox-Windows.zip -Force
+          gh release view crowd-vox-latest 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create crowd-vox-latest --target $env:GITHUB_SHA --title "Crowd Vox (latest build)" `
+              --notes "Crowd Vox VST3 for FL Studio. Download CrowdVox-Windows.zip, unzip, copy 'Crowd Vox.vst3' into C:\Program Files\Common Files\VST3\ and rescan plugins in FL Studio. See INSTALL.txt inside."
+          }
+          gh release upload crowd-vox-latest CrowdVox-Windows.zip --clobber
 
   # Mac runners may not be available on this account; run this one by hand
   # (Actions > Build Crowd Vox plugin > Run workflow).
