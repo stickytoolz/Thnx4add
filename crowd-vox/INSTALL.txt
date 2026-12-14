@@ -1,0 +1,22 @@
+CROWD VOX - install in FL Studio
+================================
+
+Windows
+  1. Copy the "Crowd Vox.vst3" folder into:
+       C:\Program Files\Common Files\VST3\
+  2. In FL Studio: Options > Manage plugins > Find installed plugins (or "Find more plugins").
+  3. Tick the star next to "Crowd Vox" so it shows in your effects list.
+  4. On the Mixer, select your vocal's insert track, click an empty effect slot and pick Crowd Vox.
+
+Mac
+  1. Copy "Crowd Vox.vst3" to  /Library/Audio/Plug-Ins/VST3/
+     (and "Crowd Vox.component" to /Library/Audio/Plug-Ins/Components/ for Logic/GarageBand).
+  2. The plugin isn't signed by Apple, so run this once in Terminal:
+       sudo xattr -cr "/Library/Audio/Plug-Ins/VST3/Crowd Vox.vst3"
+  3. Rescan plugins in FL Studio as above.
+
+Quick start
+  - Pick the "Stadium Sing-Along" preset (the default) on your lead vocal.
+  - Set Key and Scale to your song's key. This matters for the harmony presets.
+  - Turn Crowd up/down to taste. Lead 0 dB keeps your original vocal on top.
+  - Put it on a copy of the vocal with Lead at -60 dB (off) if you want the crowd on its own track.

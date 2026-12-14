@@ -1,0 +1,52 @@
+name: Build Crowd Vox plugin
+
+on:
+  push:
+    paths:
+      - "crowd-vox/**"
+      - ".github/workflows/crowd-vox-build.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S crowd-vox -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --target CrowdVox_VST3 CrowdVoxRenderTest --parallel
+      - name: Test
+        run: build\CrowdVoxRenderTest_artefacts\Release\CrowdVoxRenderTest.exe renders
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item -Recurse "build/CrowdVox_artefacts/Release/VST3/Crowd Vox.vst3" out/
+          Copy-Item crowd-vox/INSTALL.txt out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrowdVox-Windows-VST3
+          path: out
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S crowd-vox -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: cmake --build build --config Release --target CrowdVox_VST3 CrowdVox_AU CrowdVoxRenderTest -- -quiet
+      - name: Test
+        run: build/CrowdVoxRenderTest_artefacts/Release/CrowdVoxRenderTest renders
+      - name: Package
+        run: |
+          mkdir -p out
+          cp -R "build/CrowdVox_artefacts/Release/VST3/Crowd Vox.vst3" out/
+          cp -R "build/CrowdVox_artefacts/Release/AU/Crowd Vox.component" out/
+          cp crowd-vox/INSTALL.txt out/
+          ditto -c -k --sequesterRsrc out CrowdVox-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrowdVox-macOS
+          path: CrowdVox-macOS.zip
